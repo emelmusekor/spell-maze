@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>스펠링 미로 선생님 안내</title>
+<style>body{font-family:"Malgun Gothic",sans-serif;max-width:780px;margin:0 auto;padding:18px;line-height:1.6;color:#23305a;background:#f4f8ff}h1{margin:.2em 0}h2{margin-top:1.4em;border-bottom:3px solid #9cc3ff;padding-bottom:2px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #c9d8f0;padding:4px 8px;text-align:left;vertical-align:top}th{background:#e6efff}code{background:#e6efff;padding:1px 5px;border-radius:5px}</style></head><body>
+<h1>스펠링 미로 선생님 안내</h1><p><a href="index.html">게임으로 돌아가기</a></p>
+<h2>한 차시(40분) 쓰는 법</h2>
+<p>학년과 단원을 하나 고르면 판 18개가 차례로 열려요. 판마다 놀이 방식이 달라서 한 단원만으로 한 차시를 채울 수 있어요. 판 6개씩 배경과 방해꾼이 바뀌어요.</p>
+<h2>바로 들어가는 주소</h2>
+<p>칠판에 <code>?g=4&amp;u=3</code> 처럼 학년(g)과 단원(u)을 붙여 주면 그 단원 판 고르기 화면으로 열려요. 미리 보기는 <code>?solo</code>, 모든 판을 열어 보려면 <code>?solo&amp;all</code> 을 붙여요(기록 안 함).</p>
+<h2>하는 법</h2>
+<p>미로를 돌아다니며 글자나 낱말 칩을 차례대로 주워요. 틀린 칩을 줍거나, 방해꾼에게 잡히거나, 시간이 다 되면 하트를 잃어요. 하트가 다 없어지면 그 판은 실패이고 바로 다시 할 수 있어요. 움직이는 법은 화살표·WASD, 화면 방향 단추(태블릿), 쓸기(갈림길까지 달리기), 가고 싶은 칸 누르기예요.</p>
+<h2>4학년과 6학년은 달라요</h2>
+<p><b>4학년 · 도토리 숲</b> 그림 줍기, 소리 방, 빠진 글자, 뜻 방 찾기, 첫 글자 열쇠, 말 이어 붙이기, 물어보면 대답, 반딧불 숲(어둠), 순간이동 숲, 도토리 보물 방, 번개 달리기, 보스 3판.<br>
+<b>6학년 · 별빛 정거장</b> 낱말 방 찾기, 듣고 철자, 두 글자 비었어요, 문장 조립, 질문과 대답, 대답 만들기, 어순 점검, 긴 낱말 해독(가짜 글자), 얼음 복도, 정전 구역, 움직이는 벽, 보너스 격납고, 초고속 질주, 보스 3판.</p>
+<h2>모으기와 키우기</h2>
+<p>익힌 낱말·문장은 🌟 도감에 쌓이고 줄지 않아요. 판을 깨면 얻는 도토리(또는 나사)로 빠른 발·든든한 마음·아이템 달인을 올리고, 별을 모으면 캐릭터 색·모자·발자국이 열려요. 18판을 다 깨면 끝없는 미로가 열려요.</p>
+<h2>우리 반 기록</h2><p>반 코드로 참여하면 판을 끝낼 때마다 선생님 화면에 기록이 쌓여요(판 번호 1~18).</p>
+<h2>단원별 내용</h2><div id="t"></div>
+<script src="content.js"></script><script>
+let h='';for(const g of [4,6]){h+='<h3>'+g+'학년</h3><table><tr><th>단원</th><th>주제</th><th>낱말·표현</th></tr>';ENG_CONTENT['g'+g].forEach(u=>{h+='<tr><td>'+u.n+'</td><td>'+u.title+' ('+u.titleKo+')</td><td>'+u.words.map(w=>w.en).join(', ')+'</td></tr>'});h+='</table>'}document.getElementById('t').innerHTML=h</script></body></html>
