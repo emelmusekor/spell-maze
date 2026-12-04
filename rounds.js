@@ -30,11 +30,11 @@
       D('boss', '달빛 여우 왕!', '마지막 보스! 두 마리를 피해요', { mix: ['pic', 'hearpic', 'order', 'qa', 'blank', 'hear'], n: 9, ch: [2, 2.5], sz: 1, mods: ['dark'], zone: 2, boss: 3, pool: 'mix' })
     ],
     6: [
-      D('room', '낱말 방 찾기', '뜻에 맞는 낱말 방으로 가요', { n: 9, ch: [1, 2.0], sz: 0.4, zone: 0 }),
-      D('hear', '듣고 철자', '소리를 듣고 철자를 모아요', { n: 6, ch: [1, 2.0], sz: 0.5, zone: 0 }),
-      D('blank', '두 글자 비었어요', '빠진 글자 두 개를 순서대로!', { n: 8, ch: [1, 2.1], sz: 0.5, zone: 0 }),
-      D('order', '문장 조립', '낱말 칩을 주워 문장을 완성해요', { n: 5, ch: [1, 2.1], sz: 0.6, zone: 0 }),
-      D('qa', '질문과 대답', '질문에 맞는 대답 방을 찾아요', { n: 9, ch: [1, 2.2], sz: 0.6, zone: 0 }),
+      D('room', '낱말 방 찾기', '뜻에 맞는 낱말 방으로 가요', { n: 9, ch: [1, 1.7], sz: 0.4, zone: 0 }),
+      D('hear', '듣고 철자', '소리를 듣고 철자를 모아요', { n: 6, ch: [1, 1.6], sz: 0.5, zone: 0 }),
+      D('blank', '두 글자 비었어요', '빠진 글자 두 개를 순서대로!', { n: 8, ch: [1, 1.8], sz: 0.5, zone: 0 }),
+      D('order', '문장 조립', '낱말 칩을 주워 문장을 완성해요', { n: 5, ch: [1, 1.8], sz: 0.6, zone: 0 }),
+      D('qa', '질문과 대답', '질문에 맞는 대답 방을 찾아요', { n: 9, ch: [1, 1.9], sz: 0.6, zone: 0 }),
       D('boss', '경비 드론 대장', '드론의 추격을 따돌려요!', { mix: ['room', 'hear', 'blank', 'order', 'qa'], n: 8, ch: [1, 2.8], sz: 0.8, zone: 0, boss: 1 }),
       D('long', '긴 낱말 해독', '가짜 글자를 피해 긴 낱말을!', { n: 5, ch: [1, 2.3], sz: 0.7, zone: 1 }),
       D('dialog', '대답 만들기', '질문에 맞는 대답 문장을 만들어요', { n: 5, ch: [1, 2.3], sz: 0.7, zone: 1 }),
@@ -94,6 +94,22 @@
     return r;
   }
   function chunks(s) { return s.split(' '); }
+  // 대문자·마침표로 정답이 새지 않게: 문장 조각·문장 보기는 맨 앞 낱말을 소문자로, 끝 부호는 떼어서 보여 준다
+  var PROPER = null;
+  function proper() {
+    if (PROPER) return PROPER; PROPER = { i: 1 };
+    var low = {}, cap = [];
+    var scan = function (t) { chunks(t).forEach(function (w, wi, wa) { var b = w.replace(/[^A-Za-z']/g, ''); if (!b) return; if (/^[a-z]/.test(b)) low[b] = 1; else if (wi > 0 && !/[.?!]$/.test(wa[wi - 1]) && b.length > 1) cap.push(b.toLowerCase()); }); };
+    [4, 6].forEach(function (g) { C['g' + g].forEach(function (U) { U.sentences.forEach(function (x) { scan(x.en); }); U.qa.forEach(function (x) { scan(x.a); scan(x.q); }); U.words.forEach(function (x) { if (/^[a-z]/.test(x.en)) low[x.en.split(' ')[0]] = 1; }); }); });
+    cap.forEach(function (b) { if (!low[b]) PROPER[b] = 1; });
+    return PROPER;
+  }
+  function maskChunk(c, isFirst, isLast) {
+    var r = c;
+    if (isLast) r = r.replace(/[.?!,]+$/, '');
+    if (isFirst) { var b = r.replace(/[^A-Za-z']/g, '').toLowerCase(); if (!proper()[b] && !/^I('|$)/.test(r)) r = r.charAt(0).toLowerCase() + r.slice(1); }
+    return r;
+  }
 
   // ---------------------------------------------------------------- 단계 만들기
   // ctx: {g,u,rng,pool,learned,used,lv(0~1 난이도)}
@@ -166,14 +182,15 @@
 
   function orderStep(kind, it, ctx, o) {
     var g = ctx.g, ex = chunks(it.t === 's' ? it.s.en : it.q.a), ko = it.t === 's' ? it.s.ko : it.q.ko[1];
-    var ids = {}; ex.forEach(function (c) { ids[c] = 1; });
+    var ids = {}, lab = {}; ex.forEach(function (c, i) { ids[c] = 1; lab[maskChunk(c, i === 0, i === ex.length - 1)] = 1; lab[maskChunk(c, true, true)] = 1; });
     var pool = [];
-    sents(g, unitRange(g, ctx.u, 'unit')).forEach(function (s) { chunks(s.s.en).forEach(function (c) { if (!ids[c] && pool.indexOf(c) < 0) pool.push(c); }); });
-    if (pool.length < 3) sents(g, unitRange(g, 12, 'mix')).forEach(function (s) { chunks(s.s.en).forEach(function (c) { if (!ids[c] && pool.indexOf(c) < 0) pool.push(c); }); });
+    var addPool = function (s) { chunks(s.s.en).forEach(function (c, i, a) { var m = maskChunk(c, true, true); if (!ids[c] && !lab[m] && pool.indexOf(c) < 0 && pool.map(function (x) { return maskChunk(x, true, true); }).indexOf(m) < 0) pool.push(c); }); };
+    sents(g, unitRange(g, ctx.u, 'unit')).forEach(addPool);
+    if (pool.length < 3) sents(g, unitRange(g, 12, 'mix')).forEach(addPool);
     var nd = g === 4 ? 2 : 3;
-    var ds = shuffle(pool, ctx.rng).slice(0, nd).map(function (c) { return { id: c, label: c }; });
+    var ds = shuffle(pool, ctx.rng).slice(0, nd).map(function (c) { return { id: c, label: maskChunk(c, true, true) }; });
     var prompt = kind === 'dialog' ? { ko: it.q.ko[0], en: it.q.q, emoji: '', hear: false, auto: true } : { ko: ko, emoji: '', hear: false };
-    return { kind: kind, src: it, mode: 'seq', style: 'word', prompt: prompt, speak: ex.join(' '), slots: ex.map(function () { return { t: '', ok: false, wide: 1 }; }), fill: ex.map(function (_, i) { return i; }), expect: ex.map(function (c) { return { id: c, label: c }; }), decoys: ds, word: ex.join(' ') };
+    return { kind: kind, src: it, mode: 'seq', style: 'word', prompt: prompt, speak: ex.join(' '), slots: ex.map(function () { return { t: '', ok: false, wide: 1 }; }), fill: ex.map(function (_, i) { return i; }), expect: ex.map(function (c, i) { return { id: c, label: maskChunk(c, i === 0, i === ex.length - 1), show: c }; }), decoys: ds, word: ex.join(' ') };
   }
 
   function qaStep(it, ctx) {
@@ -189,14 +206,18 @@
 
   function pickStep(it, ctx) {
     var s = it.s.en, ex = chunks(s), seen = {}, outs = [];
+    // 보기는 모두 같은 모양(맨 앞 대문자·끝 부호)으로 맞춘다
+    var low = ex.map(function (c, i) { return maskChunk(c, i === 0, i === ex.length - 1); }), endP = (s.match(/[.?!]+$/) || [''])[0];
+    var dress = function (a) { var r = a.slice(); if (!proper()[r[0].toLowerCase()] ) r[0] = r[0].charAt(0).toUpperCase() + r[0].slice(1); return r.join(' ') + endP; };
+    var okDress = dress(low) === s;
     seen[s] = 1;
     var tries = 0;
     while (outs.length < 2 && tries++ < 40) {
-      var a = ex.slice(), i = ri(ctx.rng, a.length), j = ri(ctx.rng, a.length);
-      if (i === j) continue;
+      var a = (okDress ? low : ex).slice(), i = ri(ctx.rng, a.length), j = ri(ctx.rng, a.length);
+      if (i === j || a[i] === a[j]) continue;
       var t = a[i]; a[i] = a[j]; a[j] = t;
-      var str = a.join(' ');
-      if (!seen[str]) { seen[str] = 1; outs.push(str); }
+      var str = okDress ? dress(a) : a.join(' ');
+      if (!seen[str] && /^\d/.test(str) === /^\d/.test(s)) { seen[str] = 1; outs.push(str); }
     }
     return { kind: 'pick', src: it, mode: 'one', style: 'wide', prompt: { ko: it.s.ko, emoji: '', hear: false }, speak: s, slots: [{ t: '', ok: false, wide: 1 }], fill: [0], expect: [{ id: s, label: s }], decoys: outs.map(function (x) { return { id: x, label: x }; }), word: s };
   }
@@ -228,7 +249,7 @@
     ctx.used[key(it)] = 1;
     st.key = key(it);
     // 낱말 한 개에 걸리는 시간 = 이동 + 읽기
-    st.time = (g === 4 ? 22 : 18) + (st.mode === 'seq' ? st.expect.length * (g === 4 ? 3.6 : 3) : 5);
+    st.time = (g === 4 ? 22 : 20) + (st.mode === 'seq' ? st.expect.length * (g === 4 ? 3.6 : 3.6) : 5);
     return st;
   }
 

@@ -65,6 +65,9 @@ body.g6 .sc{border-color:rgba(71,224,255,.25)}
 #pimg:empty{display:none}
 .hear{width:56px;height:56px;border-radius:50%;background:var(--acc);font-size:26px;box-shadow:0 4px 0 rgba(0,0,0,.2);display:none}
 #pbar.hasHear .hear{display:block}
+.nosnd{display:none;min-height:44px;padding:0 10px;border-radius:22px;background:rgba(0,0,0,.08);color:var(--ink);font-weight:800;font-size:14px;flex:none}
+#pbar.canNo .nosnd{display:block}
+body.g6 .nosnd{background:rgba(255,255,255,.14)}
 #pmid{flex:1;min-width:0}
 #ptxt{font-weight:900;font-size:clamp(17px,2.6vw,24px);line-height:1.2}
 #ptxt small{display:block;font-size:.72em;opacity:.7;font-weight:700}

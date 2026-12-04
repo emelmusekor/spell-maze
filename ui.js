@@ -42,14 +42,14 @@
     var grid = $('#stGrid'); grid.innerHTML = '';
     SM.LIST[g].forEach(function (d, i) {
       if (i % 6 === 0) { var h = document.createElement('div'); h.className = 'grp'; h.textContent = SM.ZONES[g][i / 6]; grid.appendChild(h); }
-      var open = i === 0 || st[i - 1] > 0 || Q.has('all'), b = document.createElement('button');
+      var open = i === 0 || st[i - 1] > 0 || Q.has('all') || Q.has('solo'), b = document.createElement('button');
       b.className = 'sc' + (open ? '' : ' lock') + (d.boss ? ' boss' : '') + (d.bonus ? ' bonus' : '');
       b.innerHTML = '<span class="n">' + (i + 1) + '</span><b></b><div class="s">' + [1, 2, 3].map(function (k) { return k <= st[i] ? '⭐' : '☆'; }).join('') + '</div>';
       b.querySelector('b').textContent = d.name;
       b.onclick = function () { if (!open) { SMG.SFX.bad(); return; } SMG.SFX.tap(); SMG.ctxA(); SMG.startRound(g, u, i); };
       grid.appendChild(b);
     });
-    var best = S.endless[g] || 0, cl = SMG.cleared(g, u) >= 18 || Q.has('all'), e = document.createElement('button');
+    var best = S.endless[g] || 0, cl = SMG.cleared(g, u) >= 18 || Q.has('all') || Q.has('solo'), e = document.createElement('button');
     e.className = 'sc' + (cl ? ' bonus' : ' lock'); e.style.gridColumn = 'span 2';
     e.innerHTML = '<span class="n">♾️</span><b></b><div class="s"></div>'; e.querySelector('b').textContent = (g === 4 ? '끝없는 숲길' : '끝없는 복도') + (cl ? '' : ' (18판을 다 깨면 열려요)');
     e.querySelector('.s').textContent = best ? '최고 ' + best + '개' : '';

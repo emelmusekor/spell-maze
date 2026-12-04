@@ -165,10 +165,11 @@
       while (w > maxW && fs > 11) { fs -= 1; c.font = '800 ' + fs + 'px "Malgun Gothic","Segoe UI",sans-serif'; w = 0; lines.forEach(function (l) { w = Math.max(w, c.measureText(l).width); }); }
       var ph = fs * 1.25 * lines.length + s * 0.22, pw = Math.max(s * 0.8, w + s * 0.34);
       c.shadowColor = g === 6 ? 'rgba(80,220,255,.7)' : 'rgba(0,0,0,.25)'; c.shadowBlur = g === 6 ? 12 : 5; c.shadowOffsetY = g === 6 ? 0 : 3;
+      if (state && state.x1 > state.x0) { var hw = pw / 2 * pulse, shL = state.x0 - (cx - hw), shR = (cx + hw) - state.x1; if (shL > 0) c.translate(shL / pulse, 0); else if (shR > 0) c.translate(-shR / pulse, 0); }
       c.fillStyle = fill; c.strokeStyle = stroke; rr(c, -pw / 2, -ph / 2, pw, ph, Math.min(ph / 2, s * 0.3)); c.fill(); c.stroke(); c.shadowBlur = 0; c.shadowOffsetY = 0;
       c.fillStyle = txt; c.textAlign = 'center'; c.textBaseline = 'middle';
       lines.forEach(function (l, i) { c.fillText(l, 0, (i - (lines.length - 1) / 2) * fs * 1.25 + s * 0.02); });
-      tok.pw = pw; tok.ph = ph;
+      tok.pw = pw; tok.pH = ph;
     }
     c.restore();
   }
