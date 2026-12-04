@@ -10,7 +10,7 @@
   function D(kind, name, desc, o) { o = o || {}; o.kind = kind; o.name = name; o.desc = desc; return o; }
   var LIST = {
     4: [
-      D('pic', '그림 줍기', '그림에 맞게 글자를 차례로 주워요', { n: 6, ch: [1, 1.5], sz: 0.2, zone: 0 }),
+      D('pic', '그림 줍기', '그림에 맞게 글자를 차례로 주워요', { n: 6, ch: [1, 1.2], sz: 0.2, zone: 0 }),
       D('hearpic', '소리 방', '들리는 낱말의 그림 방으로 가요', { n: 9, ch: [1, 1.6], sz: 0.3, zone: 0 }),
       D('blank', '빠진 글자', '비어 있는 글자만 주워요', { n: 8, ch: [1, 1.7], sz: 0.4, zone: 0 }),
       D('room', '뜻 방 찾기', '뜻에 맞는 낱말 방으로 가요', { n: 9, ch: [1, 1.8], sz: 0.5, zone: 0 }),
@@ -21,33 +21,33 @@
       D('order', '말 이어 붙이기', '낱말 칩을 순서대로 주워 문장 만들기', { n: 5, ch: [1, 1.9], sz: 0.6, zone: 1 }),
       D('qa', '물어보면 대답', '질문에 맞는 대답 방으로!', { n: 9, ch: [1, 2.0], sz: 0.6, zone: 1 }),
       D('blank', '순간이동 숲', '반짝 문으로 순간이동해요', { n: 8, ch: [1, 2.1], sz: 0.7, mods: ['tele'], zone: 1 }),
-      D('boss', '개울 대장', '두 마리가 쫓아와요!', { mix: ['order', 'blank', 'qa', 'pic', 'hearpic'], n: 8, ch: [2, 2.1], sz: 0.8, zone: 1, boss: 2 }),
+      D('boss', '개울 대장', '두 마리가 쫓아와요!', { mix: ['order', 'blank', 'qa', 'pic', 'hearpic'], n: 7, ch: [2, 1.8], sz: 0.8, zone: 1, boss: 2 }),
       D('pic', '반딧불 숲', '깜깜한 숲, 반딧불 불빛으로 찾아요', { n: 6, ch: [1, 2.0], sz: 0.6, mods: ['dark'], zone: 2 }),
       D('rush', '도토리 보물 방', '쫓아오는 것 없이 보물 방을 최대한 많이!', { rush: 40, ch: [0, 0], sz: 0.6, rk: ['room', 'hearpic'], zone: 2, bonus: 1 }),
       D('room', '지난 단원 숲길', '지난 단원 낱말도 나와요', { n: 11, ch: [1, 2.2], sz: 0.8, pool: 'prev', zone: 2 }),
       D('order', '어둠 속 문장', '불빛 속에서 문장을 만들어요', { n: 5, ch: [1, 2.1], sz: 0.8, mods: ['dark'], zone: 2 }),
       D('rush', '번개 달리기', '빠르게! 맞는 방을 많이 찾아요', { rush: 50, ch: [1, 1.8], sz: 0.7, rk: ['room', 'hearpic', 'firstL'], mods: ['tele'], pool: 'mix', zone: 2 }),
-      D('boss', '달빛 여우 왕!', '마지막 보스! 두 마리를 피해요', { mix: ['pic', 'hearpic', 'order', 'qa', 'blank', 'hear'], n: 9, ch: [2, 2.5], sz: 1, mods: ['dark'], zone: 2, boss: 3, pool: 'mix' })
+      D('boss', '달빛 여우 왕!', '마지막 보스! 두 마리를 피해요', { mix: ['pic', 'hearpic', 'order', 'qa', 'blank', 'hear'], n: 6, ch: [2, 1.3], sz: 0.9, zone: 2, boss: 3, pool: 'mix' })
     ],
     6: [
       D('room', '낱말 방 찾기', '뜻에 맞는 낱말 방으로 가요', { n: 9, ch: [1, 1.7], sz: 0.4, zone: 0 }),
-      D('hear', '듣고 철자', '소리를 듣고 철자를 모아요', { n: 6, ch: [1, 1.6], sz: 0.5, zone: 0 }),
+      D('hear', '듣고 철자', '소리를 듣고 철자를 모아요', { n: 5, ch: [1, 1.4], sz: 0.5, zone: 0 }),
       D('blank', '두 글자 비었어요', '빠진 글자 두 개를 순서대로!', { n: 8, ch: [1, 1.8], sz: 0.5, zone: 0 }),
       D('order', '문장 조립', '낱말 칩을 주워 문장을 완성해요', { n: 5, ch: [1, 1.8], sz: 0.6, zone: 0 }),
       D('qa', '질문과 대답', '질문에 맞는 대답 방을 찾아요', { n: 9, ch: [1, 1.9], sz: 0.6, zone: 0 }),
-      D('boss', '경비 드론 대장', '드론의 추격을 따돌려요!', { mix: ['room', 'hear', 'blank', 'order', 'qa'], n: 8, ch: [1, 2.8], sz: 0.8, zone: 0, boss: 1 }),
-      D('long', '긴 낱말 해독', '가짜 글자를 피해 긴 낱말을!', { n: 5, ch: [1, 2.3], sz: 0.7, zone: 1 }),
+      D('boss', '경비 드론 대장', '드론의 추격을 따돌려요!', { mix: ['room', 'hear', 'blank', 'order', 'qa'], n: 6, ch: [1, 2.2], sz: 0.8, zone: 0, boss: 1 }),
+      D('long', '긴 낱말 해독', '가짜 글자를 피해 긴 낱말을!', { n: 4, ch: [1, 1.8], sz: 0.7, zone: 1 }),
       D('dialog', '대답 만들기', '질문에 맞는 대답 문장을 만들어요', { n: 5, ch: [1, 2.3], sz: 0.7, zone: 1 }),
       D('pick', '어순 점검', '어순이 맞는 문장 방을 찾아요', { n: 8, ch: [1, 2.3], sz: 0.7, zone: 1 }),
       D('blank', '얼음 복도', '미끄러워요! 벽까지 쭉 미끄러져요', { n: 8, ch: [1, 2.2], sz: 0.8, mods: ['ice'], zone: 1 }),
-      D('hear', '정전 구역', '불이 꺼졌어요, 소리를 들어요', { n: 6, ch: [1, 2.3], sz: 0.8, mods: ['dark'], zone: 1 }),
-      D('boss', '화물칸 경비 로봇', '두 대가 쫓아와요!', { mix: ['order', 'qa', 'long', 'pick', 'dialog', 'room'], n: 9, ch: [2, 2.5], sz: 0.9, zone: 1, boss: 2 }),
+      D('hear', '정전 구역', '불이 꺼졌어요, 소리를 들어요', { n: 5, ch: [1, 1.8], sz: 0.8, mods: ['dark'], zone: 1 }),
+      D('boss', '화물칸 경비 로봇', '두 대가 쫓아와요!', { mix: ['qa', 'room', 'pick', 'order', 'room'], n: 5, ch: [2, 1.5], sz: 0.9, zone: 1, boss: 2 }),
       D('order', '어두운 문장', '어둠 속에서 문장을 조립해요', { n: 5, ch: [1, 2.4], sz: 0.9, mods: ['dark'], zone: 2 }),
       D('rush', '보너스 격납고', '추격 없음! 낱말 방을 최대한 많이', { rush: 45, ch: [0, 0], sz: 0.7, rk: ['room', 'qa'], zone: 2, bonus: 1, pool: 'mix' }),
       D('qa', '지난 단원 복습', '지난 단원 질문도 나와요', { n: 11, ch: [1, 2.5], sz: 0.9, pool: 'prev', zone: 2 }),
-      D('long', '움직이는 벽', '벽이 열렸다 닫혀요', { n: 5, ch: [1, 2.4], sz: 0.9, mods: ['shift'], zone: 2 }),
+      D('long', '움직이는 벽', '벽이 열렸다 닫혀요', { n: 4, ch: [1, 1.9], sz: 0.9, mods: ['shift'], zone: 2 }),
       D('rush', '초고속 질주', '순간이동으로 빠르게 방을 찾아요', { rush: 55, ch: [1, 2.2], sz: 0.8, rk: ['room', 'qa', 'pick'], mods: ['tele'], pool: 'mix', zone: 2 }),
-      D('boss', '메인 컴퓨터', '마지막 보스! 모든 방식이 나와요', { mix: ['dialog', 'pick', 'long', 'room', 'qa', 'order', 'hear'], n: 11, ch: [2, 2.9], sz: 1, mods: ['dark', 'shift'], zone: 2, boss: 3, pool: 'mix' })
+      D('boss', '메인 컴퓨터', '마지막 보스! 모든 방식이 나와요', { mix: ['dialog', 'pick', 'long', 'room', 'qa', 'order', 'hear'], n: 5, ch: [2, 1.6], sz: 0.9, mods: ['dark'], zone: 2, boss: 3, pool: 'mix' })
     ]
   };
   SM.LIST = LIST;
@@ -117,7 +117,7 @@
     var g = ctx.g, us = unitRange(g, ctx.u, ctx.pool), all = words(g, us).filter(function (x) { return kind === 'room' || isLetters(x.w.en); });
     if (kind === 'room') return choose(all, n, ctx.rng, ctx.learned, ctx.used);
     var lo = 3, hi = 99, hasEmoji = false;
-    if (kind === 'pic' || kind === 'hear' || kind === 'blank' || kind === 'firstL') { lo = g === 4 ? 3 : 4; hi = g === 4 ? 6 : 9; }
+    if (kind === 'pic' || kind === 'hear' || kind === 'blank' || kind === 'firstL') { lo = g === 4 ? 3 : 4; hi = g === 4 ? 6 : (kind === 'hear' ? 7 : 9); }
     if (kind === 'long') { lo = 7; }
     var pref = function (lo, hi) { return all.filter(function (x) { var L = x.w.en.length; return L >= lo && L <= hi && (kind !== 'pic' && kind !== 'firstL' || g !== 4 || x.w.emoji); }); };
     var list = pref(lo, hi);

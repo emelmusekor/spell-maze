@@ -139,7 +139,7 @@
     if (G.endless) { G.ctx = { g: g, u: 12, rng: rngG, pool: 'mix', learned: L[g], used: {}, lv: 0.8 }; G.steps = []; G.kinds = SM.kindsOf[g].filter(function (k) { return k !== 'pic' || g === 4; }); }
     else { var b = SM.buildRound(g, u, def, rngG, L[g]); G.steps = b.steps; G.ctx = b.ctx; }
     G.help = (!G.endless && (AUTO === null || Q.has('help'))) ? (AUTO !== null ? (+Q.get('help') || 0) : (FAILS[failKey(g, u, ri)] || 0)) : 0;
-    G.maxH = (g === 6 ? 6 : 5) + S.upg.hp + (G.help >= 3 ? 3 : G.help >= 2 ? 2 : 0); G.hearts = G.maxH;
+    G.maxH = (g === 6 ? 6 : 5) + S.upg.hp + (G.help >= 3 ? 3 : G.help >= 2 ? 2 : G.help >= 1 ? 1 : 0); G.hearts = G.maxH;
     G.rushN = 0; G.rushT = (def.rush || 0) + (def.rush && G.help >= 2 ? 10 : 0); G.si = -1;
     G.spd = (g === 4 ? 4.3 : 4.8) * (1 + 0.07 * S.upg.spd);
     $('#bPause').style.display = '';
@@ -155,7 +155,7 @@
   var ICON = { pic: '🖼️', hear: '👂', hearpic: '👂', blank: '✏️', firstL: '🔑', room: '🚪', order: '🧩', qa: '💬', long: '🔠', dialog: '🗨️', pick: '🔍', rush: '⚡', boss: '👹', endless: '♾️' };
   function showIntro() {
     var d = G.def, mods = [];
-    if (hasMod('dark')) mods.push('🌑 깜깜해요'); if (hasMod('ice')) mods.push('🧊 미끄러워요'); if (hasMod('tele')) mods.push('🌀 순간이동 문'); if (hasMod('shift')) mods.push('🚧 움직이는 벽'); if (G.help >= 2) mods.push('💪 힘내요! 쉬워졌어요');
+    if (hasMod('dark')) mods.push('🌑 깜깜해요'); if (hasMod('ice')) mods.push('🧊 미끄러워요'); if (hasMod('tele')) mods.push('🌀 순간이동 문'); if (hasMod('shift')) mods.push('🚧 움직이는 벽'); if (G.help >= 1) mods.push('💪 힘내요! 쉬워졌어요');
     var ic = d.boss ? (G.g === 4 ? ['🐗', '🦊', '🌙'][d.boss - 1] : '🤖') : (ICON[d.kind] || '🎯');
     var zn = SM.ZONES[G.g][G.zone];
     $('#introCard').innerHTML = '<div class="ic">' + ic + '</div><h2></h2><p></p>' + (mods.length ? '<div class="row">' + mods.map(function (m) { return '<span class="chipn">' + m + '</span>'; }).join('') + '</div>' : '') + (S.seen < 2 && G.ri === 0 ? '<p class="new">화살표·쓸기·칸 누르기로 움직여요</p>' : '') + '<button class="big" id="goBtn">출발!</button>';
@@ -190,7 +190,7 @@
     if (!far.length) far.push(n - 1 === ps ? 0 : n - 1);
     for (var k = 0; k < nc; k++) {
       var ci = far[Math.floor(G.rng() * far.length)], types = ['fox', 'fox'];
-      G.chasers.push({ cx: ci % G.cols, cy: (ci / G.cols) | 0, nx: ci % G.cols, ny: (ci / G.cols) | 0, t: 0, dir: 0, face: 1, spd: chSpd(k), pc: k === 0 ? (d.boss ? 0.75 : 0.58) : 0.45, sleep: (d.boss ? 3 : 4) + k, modeT: 7 + k * 2, wander: false, frozen: 0, boss: !!d.boss && k === 0, type: types[k] });
+      G.chasers.push({ cx: ci % G.cols, cy: (ci / G.cols) | 0, nx: ci % G.cols, ny: (ci / G.cols) | 0, t: 0, dir: 0, face: 1, spd: chSpd(k), pc: k === 0 ? (d.boss ? 0.62 : 0.58) : 0.45, sleep: (d.boss ? 3.5 : 5) + k, modeT: 7 + k * 2, wander: false, frozen: 0, boss: !!d.boss && k === 0, type: types[k] });
     }
     G.pd = M.dist(G.m, ps, false);
     G.tele = null;
@@ -203,7 +203,7 @@
     }
     G.items = []; G.itemT = 6 + G.rng() * 4; G.tokens = [];
   }
-  function chSpd(k) { var s = G.def.ch[1] * (G.help >= 3 ? 0.6 : G.help >= 2 ? 0.8 : 1); if (G.endless) s = Math.min(3.2, 1.8 + G.solved * 0.05); return s * (k ? 0.92 : 1) * (G.g === 4 ? 0.8 : 0.66); }
+  function chSpd(k) { var s = G.def.ch[1] * (G.def.boss ? (G.g === 6 ? 0.7 : 0.82) : 1) * (G.help >= 3 ? 0.6 : G.help >= 2 ? 0.8 : G.help >= 1 ? 0.92 : 1); if (G.endless) s = Math.min(3.2, 1.8 + G.solved * 0.05); return s * (k ? 0.8 : 1) * (G.g === 4 ? 0.8 : 0.66); }
 
   // ---------------------------------------------------------------- 단계
   function nextStepData(i) {
@@ -215,7 +215,7 @@
     try { var st = SM.makeStep(kind, G.ctx); G.steps[i] = st; return st; } catch (e) { return SM.makeStep('room', G.ctx); }
   }
   function beginStep(i) {
-    G.si = i; var st = nextStepData(i); G.step = st; G.k = 0; G.miss = false; G.stepT = st.time * (G.g === 4 ? 1.05 : 1.2) * (G.help >= 3 ? 1.5 : G.help >= 2 ? 1.25 : 1); G.stepMax = G.stepT; G.stepDelay = 0; G.respawn = [];
+    G.si = i; var st = nextStepData(i); G.step = st; G.k = 0; G.miss = false; G.stepT = st.time * (G.g === 4 ? 1.05 : 1.2) * (G.def.boss ? 1.4 : 1) * (G.help >= 3 ? 1.5 : G.help >= 2 ? 1.25 : 1); G.stepMax = G.stepT; G.stepDelay = 0; G.respawn = [];
     if (G.endless && i > 0 && i % 3 === 0) { G.wave++; var keep = G.hearts; setupMaze(); G.hearts = keep; }
     else if (G.def.rush && i > 0 && i % 4 === 0) { var kh = G.hearts, rt = G.rushT, rn = G.rushN; setupMaze(); G.hearts = kh; G.rushT = rt; G.rushN = rn; }
     placeTokens(st);
@@ -318,7 +318,7 @@
       renderSlots();
       if (G.k >= st.expect.length) stepDone();
     } else {
-      G.log.push('wrong@' + G.simT.toFixed(1) + ':' + t.id + '/' + exp.id + ' at ' + t.cx + ',' + t.cy + ' dbg=' + (P.dbg || '')); G.miss = true; G.lost++; G.hearts--; G.hurt = 0.45; G.shake = 0.3; SFX.bad(); burst(t.cx, t.cy, '#ff5a5a', 8); floatTxt(t.cx, t.cy, '아쉬워요', '#ff7a7a');
+      G.log.push('wrong@' + G.simT.toFixed(1) + ':' + t.id + '/' + exp.id + ' at ' + t.cx + ',' + t.cy + ' dbg=' + (P.dbg || '')); var again2 = G.miss; G.miss = true; G.hurt = 0.45; G.shake = 0.3; if (again2 || G.endless) { G.lost++; G.hearts--; } else { G.lost += 0.5; G.stepT = Math.max(3, G.stepT - 5); toast('아쉬워요! 시간이 줄어요'); } SFX.bad(); burst(t.cx, t.cy, '#ff5a5a', 8); floatTxt(t.cx, t.cy, '아쉬워요', '#ff7a7a');
       try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
       if (t.need) G.respawn.push({ t: 1.6, tok: t });
       renderHearts();
@@ -619,7 +619,7 @@
       var k = g + '-' + u, b = S.endless[g] || 0; if (G.solved > b) S.endless[g] = G.solved; G.newBest = G.solved > b && b > 0; win = true;
     } else if (win) {
       if (d.rush) { var th = d.bonus ? [3, 6, 9] : (d.rush > 50 ? [4, 7, 10] : [4, 6, 9]); stars = G.rushN >= th[2] ? 3 : G.rushN >= th[1] ? 2 : G.rushN >= th[0] ? 1 : 0; if (d.bonus && stars < 1 && G.rushN >= 1) stars = 1; if (stars === 0) win = false; }
-      else stars = G.lost === 0 ? 3 : G.lost === 1 ? 2 : 1;
+      else var lc = Math.ceil(G.lost); stars = lc === 0 ? 3 : lc === 1 ? 2 : 1;
     }
     var gain = G.coins + (win ? stars * 2 : 0);
     S.coins += gain; G.gain = gain; G.stars = stars;
