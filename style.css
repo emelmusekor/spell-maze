@@ -135,3 +135,10 @@ body.g6 .upg button{color:#04223a}.upg button:disabled{opacity:.4}
  #hearts{font-size:20px;min-width:90px}
  .sl{height:38px;font-size:21px;min-width:30px}.sl.wd{min-width:130px}
 }
+
+@keyframes sk{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
+@keyframes sp2{0%{transform:scale(.4)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+@keyframes sdn{0%{filter:brightness(1)}40%{filter:brightness(1.6) drop-shadow(0 0 8px #ffe27a);transform:scale(1.12)}100%{filter:none;transform:scale(1)}}
+#slots.shake{animation:sk .35s}
+#slots.done{animation:sdn .55s}
+.sl.pop2{animation:sp2 .28s}
