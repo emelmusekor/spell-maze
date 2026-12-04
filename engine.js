@@ -218,6 +218,7 @@
     G.si = i; var st = nextStepData(i); G.step = st; G.k = 0; G.miss = false; G.stepT = st.time * (G.g === 4 ? 1.05 : 1.2) * (G.def.boss ? 1.4 : 1) * (G.help >= 3 ? 1.5 : G.help >= 2 ? 1.25 : 1); G.stepMax = G.stepT; G.stepDelay = 0; G.respawn = [];
     if (G.endless && i > 0 && i % 3 === 0) { G.wave++; var keep = G.hearts; setupMaze(); G.hearts = keep; }
     else if (G.def.rush && i > 0 && i % 4 === 0) { var kh = G.hearts, rt = G.rushT, rn = G.rushN; setupMaze(); G.hearts = kh; G.rushT = rt; G.rushN = rn; }
+    if (isForkStep(i)) spawnFork();
     placeTokens(st);
     renderPrompt(); renderSlots(); renderName();
     if (st.prompt.auto && AUTO === null) setTimeout(function () { if (G.step === st && !G.over) say(st.prompt.en || st.speak); }, 350);
@@ -375,9 +376,37 @@
       G.items.push({ cx: x, cy: y, k: kinds[Math.floor(G.rng() * kinds.length)], life: 14, ph: G.rng() * 6 }); return;
     }
   }
+  // 판 중간 갈림길: 길 위에 도움 셋이 나란히 놓이고 하나만 고를 수 있다(나머지는 사라짐)
+  function isForkStep(i) {
+    var d = G.def; if (G.endless || d.rush || !d.n || d.n < 5) return false;
+    var n = G.steps.length; return d.n >= 8 ? (i === 3 || i === 6) : d.n >= 6 ? i === 3 : i === 2;
+  }
+  var FORKNAME = { spd: '빨리', frz: '얼음', shd: '방패', hp: '하트', map: '길 안내' };
+  function spawnFork() {
+    var kinds = ['spd', 'frz', 'shd', 'hp', 'map'].filter(function (k) { return k !== 'hp' || G.hearts < G.maxH; });
+    kinds = SM.shuffle(kinds, Math.random).slice(0, 3);
+    var ps = idx(P.cx, P.cy), D = M.dist(G.m, ps, false), cand = [], i;
+    for (i = 0; i < G.m.n; i++) if (D[i] >= 2 && D[i] <= 6) cand.push(i);
+    if (cand.length < 3) for (i = 0; i < G.m.n; i++) if (D[i] >= 2 && cand.indexOf(i) < 0) cand.push(i);
+    cand = SM.shuffle(cand, Math.random); G.items = [];
+    var grp = {}, put = [];
+    for (i = 0; i < cand.length && put.length < 3; i++) {
+      var x = cand[i] % G.cols, y = (cand[i] / G.cols) | 0;
+      if (put.some(function (q) { return Math.abs(q.cx - x) + Math.abs(q.cy - y) < 3; })) continue;
+      put.push({ cx: x, cy: y });
+    }
+    put.forEach(function (q, k) { G.items.push({ cx: q.cx, cy: q.cy, k: kinds[k], life: 40, ph: k, fork: grp }); });
+    if (put.length >= 2) toast('길에서 하나 골라요!', 2200);
+  }
   function takeItem(it) {
     G.items.splice(G.items.indexOf(it), 1); SFX.item(); burst(it.cx, it.cy, '#fff', 8);
+    if (it.fork) {
+      for (var q = G.items.length - 1; q >= 0; q--) if (G.items[q].fork === it.fork) { burst(G.items[q].cx, G.items[q].cy, '#bbb', 5); G.items.splice(q, 1); }
+      floatTxt(it.cx, it.cy, FORKNAME[it.k] + '!', '#fff');
+    }
     var up = S.upg.item;
+    if (it.k === 'shd') { P.inv = 9 + up; toast('🛡️ 방패! 잡혀도 안 아파요'); }
+    if (it.k === 'hp') { if (G.hearts < G.maxH) { G.hearts++; renderHearts(); } toast('❤️ 하트 +1'); }
     if (it.k === 'spd') { P.boost = 4 + up * 1.2; toast('⚡ 빨라져요!'); }
     if (it.k === 'frz') { G.chasers.forEach(function (c) { c.frozen = 4 + up; }); toast('❄️ 얼려요!'); }
     if (it.k === 'map') { G.mapT = 6 + up; toast('🗺️ 길이 보여요!'); }
@@ -521,7 +550,7 @@
     // 아이템
     G.itemT -= dt;
     for (var k = G.items.length - 1; k >= 0; k--) { G.items[k].life -= dt; if (G.items[k].life <= 0) G.items.splice(k, 1); }
-    if (G.itemT <= 0) { if (G.items.length < 2 && G.step && G.stepDelay <= 0) spawnItem(); G.itemT = (11 + G.rng() * 5) * (1 - 0.07 * S.upg.item); }
+    if (G.itemT <= 0) { if (G.items.length < 2 && G.step && G.stepDelay <= 0 && !G.items.some(function (q) { return q.fork; })) spawnItem(); G.itemT = (11 + G.rng() * 5) * (1 - 0.07 * S.upg.item); }
     // 다시 나타나는 칩
     for (var r2 = G.respawn.length - 1; r2 >= 0; r2--) {
       var rs = G.respawn[r2]; rs.t -= dt;
@@ -705,7 +734,7 @@
     G.fx.forEach(function (f) { if (f.type === 'trail') trailDraw(c, f, cell, g, S.skin[g]); });
     A.drawWalls(c, th, G.m, G.ox, G.oy, cell, t);
     A.drawGates(c, th, G.m, G.ox, G.oy, cell, t);
-    G.items.forEach(function (it) { if (it.life < 3 && Math.floor(t * 6) & 1) return; A.drawItem(c, g, G.ox + (it.cx + 0.5) * cell, G.oy + (it.cy + 0.5) * cell, cell, it, t); });
+    G.items.forEach(function (it) { if (it.life < 3 && Math.floor(t * 6) & 1) return; A.drawItem(c, g, G.ox + (it.cx + 0.5) * cell, G.oy + (it.cy + 0.5) * cell, cell, it, t); if (it.fork) { c.save(); c.font = '900 ' + Math.max(11, Math.round(cell * 0.26)) + 'px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 4; c.fillStyle = '#fff'; var lx = G.ox + (it.cx + 0.5) * cell, ly = G.oy + (it.cy + 0.5) * cell + (it.cy >= G.rows - 1 ? -cell * 0.46 : cell * 0.46); c.strokeText(FORKNAME[it.k], lx, ly); c.fillText(FORKNAME[it.k], lx, ly); c.restore(); } });
     G.tokens.forEach(function (tk) { if (tk.alive) A.drawToken(c, g, th, G.ox + (tk.cx + 0.5) * cell, G.oy + (tk.cy + 0.5) * cell, cell, tk, t, { x0: G.ox + 2, x1: G.ox + G.cols * cell - 2 }); });
     G.chasers.forEach(function (ch) {
       var p = pos(ch); A.drawChaser(c, g, G.ox + p[0] * cell, G.oy + p[1] * cell, cell * 0.5, ch.face, t, { boss: ch.boss, zone: G.zone, frozen: ch.frozen, sleep: ch.sleep });
@@ -743,6 +772,7 @@
       c.fillStyle = G.combo >= 5 ? 'rgba(255,120,30,.92)' : 'rgba(0,0,0,.55)'; A.rr(c, -48, -15, 96, 30, 15); c.fill();
       c.fillStyle = '#fff'; c.font = '800 16px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText((G.combo >= 5 ? '🔥 ' : '') + '연속 ' + G.combo, 0, 1); c.restore();
     }
+    if (P && P.inv > 2.5) badge('🛡️ ' + Math.ceil(P.inv) + '초', P.inv / 10);
     if (P && P.boost > 0) badge('⚡ ' + Math.ceil(P.boost) + '초', P.boost / 6);
     if (G.mapT > 0) badge('🗺️ ' + Math.ceil(G.mapT) + '초', G.mapT / 7);
     if (G.chasers.length && G.chasers[0].frozen > 0) badge('❄️ ' + Math.ceil(G.chasers[0].frozen) + '초', G.chasers[0].frozen / 6);

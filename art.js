@@ -178,12 +178,14 @@
   function drawItem(c, g, cx, cy, cell, it, t) {
     var r = cell * 0.34, pulse = 1 + Math.sin(t * 6 + it.ph) * 0.08;
     c.save(); c.translate(cx, cy); c.scale(pulse, pulse);
-    var cols = { spd: ['#ffe066', '#e09a00'], frz: ['#bff0ff', '#3a9ad9'], map: ['#d9ffbf', '#4aa83a'] }[it.k];
+    var cols = { spd: ['#ffe066', '#e09a00'], frz: ['#bff0ff', '#3a9ad9'], map: ['#d9ffbf', '#4aa83a'], shd: ['#d6c4ff', '#6b46c1'], hp: ['#ffd0dc', '#e0245e'] }[it.k];
     c.shadowColor = cols[0]; c.shadowBlur = 14; c.fillStyle = cols[0]; c.strokeStyle = cols[1]; c.lineWidth = Math.max(2, cell * 0.05);
     c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.stroke(); c.shadowBlur = 0;
     c.strokeStyle = cols[1]; c.fillStyle = cols[1]; c.lineWidth = cell * 0.06; c.lineCap = 'round'; c.lineJoin = 'round';
     if (it.k === 'spd') { c.beginPath(); c.moveTo(r * 0.15, -r * 0.65); c.lineTo(-r * 0.4, r * 0.1); c.lineTo(r * 0.05, r * 0.1); c.lineTo(-r * 0.15, r * 0.65); c.lineTo(r * 0.45, -r * 0.15); c.lineTo(0, -r * 0.15); c.closePath(); c.fill(); }
     if (it.k === 'frz') { for (var i = 0; i < 3; i++) { c.save(); c.rotate(i * Math.PI / 3); c.beginPath(); c.moveTo(0, -r * 0.65); c.lineTo(0, r * 0.65); c.stroke(); c.restore(); } }
+    if (it.k === 'shd') { c.beginPath(); c.moveTo(0, -r * 0.65); c.lineTo(r * 0.55, -r * 0.35); c.lineTo(r * 0.45, r * 0.25); c.lineTo(0, r * 0.7); c.lineTo(-r * 0.45, r * 0.25); c.lineTo(-r * 0.55, -r * 0.35); c.closePath(); c.fill(); }
+    if (it.k === 'hp') { c.beginPath(); c.moveTo(0, r * 0.6); c.bezierCurveTo(-r * 0.9, -r * 0.05, -r * 0.5, -r * 0.7, 0, -r * 0.25); c.bezierCurveTo(r * 0.5, -r * 0.7, r * 0.9, -r * 0.05, 0, r * 0.6); c.fill(); }
     if (it.k === 'map') { c.beginPath(); c.moveTo(-r * 0.55, r * 0.4); c.lineTo(-r * 0.1, -r * 0.1); c.lineTo(r * 0.15, r * 0.25); c.lineTo(r * 0.55, -r * 0.45); c.stroke(); circ(c, r * 0.55, -r * 0.45, r * 0.13); }
     c.restore();
   }
