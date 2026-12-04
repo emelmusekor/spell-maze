@@ -175,7 +175,7 @@
     G.mods = [];
     if (G.endless) { var w = G.wave % 4; G.mods = w === 1 ? ['tele'] : w === 2 ? ['dark'] : w === 3 ? ['shift'] : []; }
     var wordy = G.steps.some(function (s) { return s.style !== 'letter'; }) || G.endless || (d.rk && true);
-    var dims = pickDims(d, mazeNeeds(), wordy);
+    var dims = pickDims(d.rush ? { sz: Math.min(d.sz || 0, 0.3) } : d, mazeNeeds(), wordy);
     G.cols = dims[0]; G.rows = dims[1]; computeCell();
     G.m = M.gen(G.cols, G.rows, G.rng, g === 4 ? 0.2 : 0.14, hasMod('shift') ? Math.round(G.cols * G.rows / 14) : 0);
     G.m.gates.forEach(function (gt) { M.setGate(G.m, gt, gt.grp === 0); });
@@ -302,7 +302,7 @@
     });
   }
   var toastT = 0;
-  function toast(t) { var e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { e.classList.remove('on'); }, 900); }
+  function toast(t, ms) { var e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { e.classList.remove('on'); }, ms || 900); }
 
   // ---------------------------------------------------------------- 줍기
   function fxAdd(o) { G.fx.push(o); }
@@ -318,7 +318,8 @@
       renderSlots();
       if (G.k >= st.expect.length) stepDone();
     } else {
-      G.log.push('wrong@' + G.simT.toFixed(1) + ':' + t.id + '/' + exp.id + ' at ' + t.cx + ',' + t.cy + ' dbg=' + (P.dbg || '')); var again2 = G.miss; G.miss = true; G.hurt = 0.45; G.shake = 0.3; if (again2 || G.endless) { G.lost++; G.hearts--; } else { G.lost += 0.5; G.stepT = Math.max(3, G.stepT - 5); toast('아쉬워요! 시간이 줄어요'); } SFX.bad(); burst(t.cx, t.cy, '#ff5a5a', 8); floatTxt(t.cx, t.cy, '아쉬워요', '#ff7a7a');
+      G.log.push('wrong@' + G.simT.toFixed(1) + ':' + t.id + '/' + exp.id + ' at ' + t.cx + ',' + t.cy + ' dbg=' + (P.dbg || '')); var again2 = G.miss; G.miss = true; G.hurt = 0.45; G.shake = 0.3; var ans = exp.label; if (ans && ans.length > 20) ans = ans.slice(0, 19) + '…'; G.tokens.forEach(function (q) { if (q.alive && q.id === exp.id) q.hint = 2.2; });
+      if (again2 || G.endless) { G.lost++; G.hearts--; toast('정답은 ' + ans + ' · 하트 -1', 1500); } else { G.lost += 0.5; G.stepT = Math.max(3, G.stepT - 5); toast('정답은 ' + ans + ' · 시간이 줄어요', 1500); } SFX.bad(); burst(t.cx, t.cy, '#ff5a5a', 8); floatTxt(t.cx, t.cy, '아쉬워요', '#ff7a7a');
       try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
       if (t.need) G.respawn.push({ t: 1.6, tok: t });
       renderHearts();
@@ -498,7 +499,7 @@
     G.simT += dt;
     if (P.boost > 0) P.boost -= dt; if (P.inv > 0) P.inv -= dt; if (P.teleCd > 0) P.teleCd -= dt; if (P.wantT > 0) P.wantT -= dt;
     if (G.mapT > 0) G.mapT -= dt; if (G.hurt > 0) G.hurt -= dt; if (G.shake > 0) G.shake -= dt;
-    G.tokens.forEach(function (t) { if (t.flash > 0) t.flash -= dt; });
+    G.tokens.forEach(function (t) { if (t.flash > 0) t.flash -= dt; if (t.hint > 0) t.hint -= dt; });
     updateGates(dt);
     movePlayer(dt); if (G.over) return;
     // 한참 손을 떼고 있으면 하트가 줄어요
@@ -619,7 +620,7 @@
       var k = g + '-' + u, b = S.endless[g] || 0; if (G.solved > b) S.endless[g] = G.solved; G.newBest = G.solved > b && b > 0; win = true;
     } else if (win) {
       if (d.rush) { var th = d.bonus ? [3, 6, 9] : (d.rush > 50 ? [4, 7, 10] : [4, 6, 9]); stars = G.rushN >= th[2] ? 3 : G.rushN >= th[1] ? 2 : G.rushN >= th[0] ? 1 : 0; if (d.bonus && stars < 1 && G.rushN >= 1) stars = 1; if (stars === 0) win = false; }
-      else var lc = Math.ceil(G.lost); stars = lc === 0 ? 3 : lc === 1 ? 2 : 1;
+      else { var lc = Math.ceil(G.lost); stars = lc === 0 ? 3 : lc === 1 ? 2 : 1; }
     }
     var gain = G.coins + (win ? stars * 2 : 0);
     S.coins += gain; G.gain = gain; G.stars = stars;

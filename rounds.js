@@ -133,7 +133,12 @@
   }
   function emojiWords(ctx, n, exceptEn) {
     var g = ctx.g, us = unitRange(g, ctx.u, ctx.pool), list = words(g, us).filter(function (x) { return x.w.emoji && isLetters(x.w.en); });
-    if (list.length < n) list = words(g, unitRange(g, 12, 'mix')).filter(function (x) { return x.w.emoji && isLetters(x.w.en); });
+    var used = ctx.used || {}, fresh = list.filter(function (x) { return !used[key(x)]; });
+    if (fresh.length < n) { // 그림 낱말이 다 나왔으면 앞 단원에서 보충(같은 판에서 같은 낱말이 또 나오지 않게)
+      var more = words(g, unitRange(g, ctx.u, 'mix')).filter(function (x) { return x.w.emoji && isLetters(x.w.en) && !used[key(x)]; });
+      if (more.length < n) more = words(g, unitRange(g, 12, 'mix')).filter(function (x) { return x.w.emoji && isLetters(x.w.en) && !used[key(x)]; });
+      if (more.length >= n) list = more;
+    }
     return choose(list, n, ctx.rng, ctx.learned, ctx.used);
   }
 
