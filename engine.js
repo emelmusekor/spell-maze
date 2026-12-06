@@ -49,7 +49,10 @@
     item: function () { tone(700, 0.1, 'sine', 0.14, 1400); tone(1400, 0.1, 'sine', 0.1, null, 0.08); },
     win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.22, 'triangle', 0.14, null, i * 0.12); }); },
     lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone(f, 0.28, 'sine', 0.13, null, i * 0.16); }); },
-    port: function () { tone(300, 0.25, 'sine', 0.1, 1200); }
+    port: function () { tone(300, 0.25, 'sine', 0.1, 1200); },
+    pow: function () { [392, 523, 659, 784].forEach(function (f, i) { tone(f, 0.1, 'square', 0.07, f * 1.2, i * 0.05); }); },
+    bump: function (k) { tone(140, 0.16, 'square', 0.14, 60); var f = 587 * Math.pow(1.122, Math.min(k, 6)); tone(f, 0.1, 'triangle', 0.15, f * 2, 0.05); tone(f * 1.5, 0.16, 'triangle', 0.13, f * 3, 0.13); },
+    tick: function () { tone(880, 0.05, 'square', 0.05); }
   };
   var musicTimer = 0, mi = 0;
   var SCALES = { 4: [[392, 440, 523, 587, 659, 784], [330, 392, 440, 523, 587, 659], [262, 311, 349, 392, 466, 523]], 6: [[220, 262, 294, 330, 392, 440], [262, 330, 392, 440, 523, 587], [196, 233, 262, 294, 349, 392]] };
@@ -128,7 +131,7 @@
 
   function startRound(g, u, ri, opts) {
     opts = opts || {};
-    G = { state: 'intro', paused: false, t: 0, simT: 0, tokens: [], items: [], chasers: [], fx: [], g: g, u: u, ri: ri, endless: !!opts.endless, wave: 0, lost: 0, coins: 0, solved: 0, newLearn: 0, redo: 0, retryN: 0, mods: [], respawn: [], hurt: 0, shake: 0, mapT: 0, readyT: 0, stepDelay: 0, over: false, auto: AUTO, res: null, learnedNow: [], log: [] };
+    G = { state: 'intro', paused: false, t: 0, simT: 0, tokens: [], items: [], chasers: [], fx: [], g: g, u: u, ri: ri, endless: !!opts.endless, wave: 0, lost: 0, coins: 0, solved: 0, newLearn: 0, redo: 0, retryN: 0, mods: [], respawn: [], hurt: 0, shake: 0, mapT: 0, readyT: 0, stepDelay: 0, over: false, auto: AUTO, res: null, learnedNow: [], log: [], chg: 0, pow: 0, rage: 0, bumps: 0, powN: 0 };
     document.body.className = (document.body.className.replace(/\bg[46]\b/g, '') + ' g' + g).trim();
     var def;
     if (G.endless) def = { kind: 'endless', name: g === 4 ? '끝없는 숲길' : '끝없는 복도', desc: '하트가 다 없어질 때까지 몇 개나 풀까요?', ch: [1, 1.9], sz: 0.9, zone: 0, pool: 'mix', n: 0 };
@@ -155,7 +158,7 @@
   var ICON = { pic: '🖼️', hear: '👂', hearpic: '👂', blank: '✏️', firstL: '🔑', room: '🚪', order: '🧩', qa: '💬', long: '🔠', dialog: '🗨️', pick: '🔍', rush: '⚡', boss: '👹', endless: '♾️' };
   function showIntro() {
     var d = G.def, mods = [];
-    if (hasMod('dark')) mods.push('🌑 깜깜해요'); if (hasMod('ice')) mods.push('🧊 미끄러워요'); if (hasMod('tele')) mods.push('🌀 순간이동 문'); if (hasMod('shift')) mods.push('🚧 움직이는 벽'); if (G.help >= 1) mods.push('💪 힘내요! 쉬워졌어요');
+    if (hasMod('dark')) mods.push('🌑 깜깜해요'); if (hasMod('ice')) mods.push('🧊 미끄러워요'); if (hasMod('tele')) mods.push('🌀 순간이동 문'); if (hasMod('shift')) mods.push('🚧 움직이는 벽'); if (G.help >= 1) mods.push('💪 힘내요! 쉬워졌어요'); if (d.ch[0] > 0 && !Q.has('nopow') && (TIP.intro || 0) < 2) { mods.push('⚡ 연속으로 맞히면 힘이 나요'); tipOnce('intro', 2); }
     var ic = d.boss ? (G.g === 4 ? ['🐗', '🦊', '🌙'][d.boss - 1] : '🤖') : (ICON[d.kind] || '🎯');
     var zn = SM.ZONES[G.g][G.zone];
     $('#introCard').innerHTML = '<div class="ic">' + ic + '</div><h2></h2><p></p>' + (mods.length ? '<div class="row">' + mods.map(function (m) { return '<span class="chipn">' + m + '</span>'; }).join('') + '</div>' : '') + (S.seen < 2 && G.ri === 0 ? '<p class="new">화살표·쓸기·칸 누르기로 움직여요</p>' : '') + '<button class="big" id="goBtn">출발!</button>';
@@ -317,10 +320,11 @@
     if (t.id === exp.id) {
       G.k++; G.combo = (G.combo || 0) + 1; G.comboT = 1; G.pulse = 0.28; SFX.pick(G.combo); burst(t.cx, t.cy, '#ffd23f', 10 + Math.min(10, G.combo * 2));
       if (G.combo >= 3) { floatTxt(t.cx, t.cy, '연속 ' + G.combo + '!', G.combo >= 5 ? '#ff9f43' : '#ffe27a'); if (G.combo === 5 || G.combo === 10) SFX.done(); }
+      charge(st.expect.length === 1 ? 2 : 1);
       renderSlots(true);
       if (G.k >= st.expect.length) stepDone();
     } else {
-      G.combo = 0; (function () { var e = $('#slots'); e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); })(); G.log.push('wrong@' + G.simT.toFixed(1) + ':' + t.id + '/' + exp.id + ' at ' + t.cx + ',' + t.cy + ' dbg=' + (P.dbg || '')); var again2 = G.miss; G.miss = true; G.hurt = 0.45; G.shake = 0.3; var ans = exp.label; if (ans && ans.length > 20) ans = ans.slice(0, 19) + '…'; G.tokens.forEach(function (q) { if (q.alive && q.id === exp.id) q.hint = 2.2; });
+      G.combo = 0; G.chg = 0; (function () { var e = $('#slots'); e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); })(); G.log.push('wrong@' + G.simT.toFixed(1) + ':' + t.id + '/' + exp.id + ' at ' + t.cx + ',' + t.cy + ' dbg=' + (P.dbg || '')); var again2 = G.miss; G.miss = true; G.hurt = 0.45; G.shake = 0.3; var ans = exp.label; if (ans && ans.length > 20) ans = ans.slice(0, 19) + '…'; G.tokens.forEach(function (q) { if (q.alive && q.id === exp.id) q.hint = 2.2; });
       if (again2 || G.endless) { G.lost++; G.hearts--; toast('정답은 ' + ans + ' · 하트 -1', 1500); } else { G.lost += 0.5; G.stepT = Math.max(3, G.stepT - 5); toast('정답은 ' + ans + ' · 시간이 줄어요', 1500); } SFX.bad(); burst(t.cx, t.cy, '#ff5a5a', 8); floatTxt(t.cx, t.cy, '아쉬워요', '#ff7a7a');
       try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
       if (t.need) G.respawn.push({ t: 1.6, tok: t });
@@ -328,6 +332,45 @@
       if (G.hearts <= 0) endRound(false);
     }
   }
+  // ---------------------------------------------------------------- 힘 (연속으로 맞히면 방해꾼을 들이받을 수 있다)
+  var POW_T = 2.8, TIP = {};
+  try { TIP = JSON.parse(sessionStorage.getItem('sm:tip') || '{}') || {}; } catch (e) { TIP = {}; }
+  function tipOnce(k, n) { TIP[k] = (TIP[k] || 0) + 1; try { sessionStorage.setItem('sm:tip', JSON.stringify(TIP)); } catch (e) {} return TIP[k] <= n; }
+  function awakeCh() { return G.chasers.filter(function (c) { return c.sleep <= 0; }); }
+  function charge(n) {
+    if (!G.chasers.length || G.pow > 0 || Q.has('nopow')) return;
+    G.chg = Math.min(3, (G.chg || 0) + n); G.chgT = 0.35;
+    if (G.chg >= 3 && awakeCh().length) powerOn();
+  }
+  function powerOn() {
+    G.pow = POW_T; G.powN++; G.chg = 0; G.powTick = 0; SFX.pow();
+    fxAdd({ x: P.cx + 0.5, y: P.cy + 0.5, vx: 0, vy: 0, life: 0.5, max: 0.5, type: 'ring', col: '#ffe27a', r: 2.2 });
+    G.chasers.forEach(function (c) {
+      if (c.sleep > 0 || c.frozen > 0) return;
+      if (c.nx !== c.cx || c.ny !== c.cy) { var tx = c.cx, ty = c.cy; c.cx = c.nx; c.cy = c.ny; c.nx = tx; c.ny = ty; c.t = 1 - c.t; c.dir = (c.dir + 2) & 3; if (DX[c.dir]) c.face = DX[c.dir]; }
+    });
+    if (AUTO === null && tipOnce('pow', 2)) toast('힘이 났어요! 방해꾼을 잡아요', 2000);
+  }
+  function bump(c) {
+    G.bumps++; G.rage = Math.min(5, G.rage + 1); var gain = (c.boss ? 2 : 1) + G.rage; G.coins += gain;
+    G.log.push('bump@' + G.simT.toFixed(1));
+    var cp = pos(c); SFX.bump(G.bumps);
+    burst(cp[0] - 0.5, cp[1] - 0.5, '#9fd0ff', 16); burst(cp[0] - 0.5, cp[1] - 0.5, '#fff6a8', 12);
+    fxAdd({ x: cp[0], y: cp[1], vx: 0, vy: 0, life: 0.45, max: 0.45, type: 'ring', col: '#fff', r: 1.6 });
+    fxAdd({ x: cp[0], y: cp[1], vx: (cp[0] - (P.cx + 0.5)) * 2.2 + (Math.random() - 0.5), vy: -3.2, life: 0.7, max: 0.7, type: 'fly', boss: c.boss, face: c.face });
+    floatTxt(Math.max(1, Math.min(G.cols - 2, c.cx)), Math.max(0.6, c.cy), '잡았다! +' + gain, '#fff');
+    if (G.bumps % 3 === 0 && G.lost > 0) floatTxt(Math.max(1, Math.min(G.cols - 2, P.cx)), Math.max(1.2, P.cy) - 0.5, '⭐ 실수 하나 지웠어요', '#ffe27a');
+    try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+    var D = M.dist(G.m, idx(P.cx, P.cy), false), mxd = 0, i, far = [];
+    for (i = 0; i < G.m.n; i++) if (D[i] > mxd) mxd = D[i];
+    for (i = 0; i < G.m.n; i++) if (D[i] >= mxd * 0.6) far.push(i);
+    var ci = far[Math.floor(Math.random() * far.length)] || 0;
+    c.cx = c.nx = ci % G.cols; c.cy = c.ny = (ci / G.cols) | 0; c.t = 0; c.sleep = 3; c.frozen = 0;
+    if (P.hunt === c) P.hunt = null;
+    if (AUTO === null && tipOnce('bump', 2)) toast('잡았다! 화나서 더 빨리 와요', 2000);
+  }
+  function chSpeedNow(c) { return G.rage > 0 ? Math.min(c.spd + G.rage * 0.1 * G.spd, Math.max(c.spd, 0.8 * G.spd)) : c.spd; }
+
   function stepDone() {
     var st = G.step, first = !G.miss;
     G.solved++; G.rushN++; G.coins += first ? 2 : 1;
@@ -355,7 +398,7 @@
   // ---------------------------------------------------------------- 방해꾼·아이템
   function caught() {
     if (P.inv > 0) return;
-    G.combo = 0; G.log.push('caught@' + G.simT.toFixed(1)); G.lost++; G.hearts--; G.hurt = 0.6; G.shake = 0.4; P.inv = 1.8; SFX.hit(); toast('잡혔어요!');
+    G.combo = 0; G.chg = 0; G.rage = 0; G.log.push('caught@' + G.simT.toFixed(1)); G.lost++; G.hearts--; G.hurt = 0.6; G.shake = 0.4; P.inv = 1.8; SFX.hit(); toast('잡혔어요!');
     try { navigator.vibrate && navigator.vibrate(120); } catch (e) {}
     renderHearts();
     var ps = idx(P.cx, P.cy), D = M.dist(G.m, ps, false), mxd = 0, i;
@@ -440,6 +483,7 @@
       if (sx.length === 1) { P.slide = sx[0]; return sx[0]; }
     }
     P.slide = -1;
+    if (P.hunt) { if (G.pow > 0 && P.hunt.sleep <= 0) P.path = huntPath(); else P.hunt = null; }
     if (P.hold.length) { var h = P.hold[P.hold.length - 1]; if (isOpen(P.cx, P.cy, h)) return h; }
     if (P.want >= 0 && P.wantT > 0 && isOpen(P.cx, P.cy, P.want)) { var w = P.want; P.want = -1; return w; }
     if (P.path.length) { var d = P.path[0]; if (isOpen(P.cx, P.cy, d)) { P.path.shift(); return d; } P.path = []; }
@@ -477,7 +521,7 @@
       if (c.frozen > 0) { c.frozen -= dt; return; }
       c.modeT -= dt; if (P.idle > 3) c.wander = false; else if (c.modeT <= 0) { c.wander = !c.wander; c.modeT = c.wander ? (c.boss ? 2 : 3.5) : 8; }
       var moving = c.nx !== c.cx || c.ny !== c.cy;
-      var sp = c.spd * (c.wander ? 0.8 : 1) * (1 + Math.min(0.9, Math.max(0, P.idle - 2) * 0.25));
+      var sp = G.pow > 0 ? chSpeedNow(c) * 0.6 : chSpeedNow(c) * (c.wander ? 0.8 : 1) * (1 + Math.min(0.9, Math.max(0, P.idle - 2) * 0.25));
       if (!moving) chooseCh(c);
       c.t += sp * dt;
       while (c.t >= 1) {
@@ -494,6 +538,11 @@
     var back = (c.dir + 2) & 3, cand = opts.filter(function (x) { return x !== back; });
     if (!cand.length) cand = opts;
     var pick;
+    if (G.pow > 0) { // 겁먹고 달아난다: 주인공에게서 가장 멀어지는 쪽
+      var far = -1; SM.shuffle(opts, Math.random).forEach(function (dd) { var v = G.pd[idx(c.cx + DX[dd], c.cy + DY[dd])] - (dd === back ? 0.5 : 0); if (v > far) { far = v; pick = dd; } });
+      if (pick === undefined || Math.random() < 0.08) pick = cand[Math.floor(Math.random() * cand.length)];
+      c.dir = pick; c.nx = c.cx + DX[pick]; c.ny = c.cy + DY[pick]; if (DX[pick]) c.face = DX[pick]; return;
+    }
     if (G.rng() < (c.wander ? 0.12 : c.pc)) {
       var best = 1e9;
       cand.forEach(function (dd) { var v = G.pd[idx(c.cx + DX[dd], c.cy + DY[dd])]; if (v >= 0 && v < best) { best = v; pick = dd; } });
@@ -530,6 +579,9 @@
     if (G.state === 'over') return;
     G.simT += dt;
     if (P.boost > 0) P.boost -= dt; if (P.inv > 0) P.inv -= dt; if (P.teleCd > 0) P.teleCd -= dt; if (P.wantT > 0) P.wantT -= dt;
+    if (G.chgT > 0) G.chgT -= dt;
+    if (G.pow > 0) { G.pow -= dt; if (G.pow < 0.9 && G.powTick < 1) { G.powTick = 1; SFX.tick(); } if (G.pow < 0.45 && G.powTick < 2) { G.powTick = 2; SFX.tick(); } if (G.pow <= 0) { G.pow = 0; P.hunt = null; } }
+    else if (G.chg >= 3 && awakeCh().length && G.stepDelay <= 0 && G.state === 'play') powerOn();
     if (G.mapT > 0) G.mapT -= dt; if (G.hurt > 0) G.hurt -= dt; if (G.pulse > 0) G.pulse -= dt; if (G.comboT > 0) G.comboT -= dt; if (G.shake > 0) G.shake -= dt;
     G.tokens.forEach(function (t) { if (t.flash > 0) t.flash -= dt; if (t.hint > 0) t.hint -= dt; });
     updateGates(dt);
@@ -544,7 +596,9 @@
     var pp = pos(P);
     for (var i = 0; i < G.chasers.length; i++) {
       var cp = pos(G.chasers[i]), r = G.chasers[i].boss ? 0.55 : 0.46;
-      if (G.chasers[i].sleep <= 0 && G.chasers[i].frozen <= 0 && Math.hypot(cp[0] - pp[0], cp[1] - pp[1]) < r) { caught(); break; }
+      var hd = Math.hypot(cp[0] - pp[0], cp[1] - pp[1]);
+      if (G.pow > 0) { if (G.chasers[i].sleep <= 0 && hd < r + 0.14) bump(G.chasers[i]); }
+      else if (G.chasers[i].sleep <= 0 && G.chasers[i].frozen <= 0 && hd < r) { caught(); break; }
     }
     if (G.over) return;
     // 아이템
@@ -609,7 +663,11 @@
   function autoThink() {
     if (G.auto === 'idle' || !G.step || G.stepDelay > 0) return;
     var exp = G.step.expect[G.k]; if (!exp) return;
-    if (G.auto === 'good') {
+    if (G.pow > 0.3 && Q.has('hunt') && (G.auto === 'good' || G.auto === 'mid')) { // 시험: 힘이 있으면 닿을 만한 방해꾼을 쫓는다
+      var hc = null, hl = 1e9; awakeCh().forEach(function (c) { var p = pathTo(c.nx, c.ny, { avoid: function (x) { return x.id !== exp.id; } }); if (p.length && p.length < hl) { hl = p.length; hc = p; } });
+      if (hc && hl <= G.pow * (G.spd - chSpeedNow(G.chasers[0]) * 0.6) + 1) { P.path = [hc[0]]; return; }
+    }
+    if (G.auto === 'good' && !(G.pow > 0)) {
       var near = G.chasers.filter(function (c) { return c.sleep <= 0 && c.frozen <= 0 && Math.abs(c.cx - P.cx) + Math.abs(c.cy - P.cy) <= 2; })[0];
       if (near) {
         var Dc = M.dist(G.m, idx(near.cx, near.cy), false), bd = -1, bv = Dc[idx(P.cx, P.cy)];
@@ -627,7 +685,7 @@
       if (md.key !== mk) { md.key = mk; md.until = G.simT + 0.3 + md.rng() * 0.8 + (G.k === 0 ? 0.9 : 0); md.wrong = md.rng() < 1 - Math.pow(0.75, 1 / Math.max(1, G.step.expect.length)); }
       if (G.simT < md.until) return;
       var nr = G.chasers.filter(function (c) { return c.sleep <= 0 && c.frozen <= 0 && Math.abs(c.cx - P.cx) + Math.abs(c.cy - P.cy) <= 3; })[0];
-      if (nr && md.rng() < 0.75) {
+      if (nr && !(G.pow > 0) && md.rng() < 0.75) {
         var Dn = M.dist(G.m, idx(nr.cx, nr.cy), false), bd2 = -1, bv2 = -1;
         for (var d2 = 0; d2 < 4; d2++) if (isOpen(P.cx, P.cy, d2)) { var v2 = Dn[idx(P.cx + DX[d2], P.cy + DY[d2])], tk2 = G.tokens.some(function (t) { return t.alive && t.cx === P.cx + DX[d2] && t.cy === P.cy + DY[d2] && t.id !== exp.id; }); if (tk2) v2 -= 4; if (v2 > bv2) { bv2 = v2; bd2 = d2; } }
         if (bd2 >= 0) { P.path = [bd2]; return; }
@@ -639,7 +697,7 @@
     if (!cand.length) return;
     // 가까운 아이템도 줍기(얼음·번개)
     var best = null, bl = 1e9, bp = null;
-    cand.forEach(function (t) { var p = pathTo(t.cx, t.cy, { avoid: (G.auto === 'bad' || midWrong) ? null : function (x) { return x.id !== exp.id; }, danger: G.auto === 'good' || (G.auto === 'mid' && G.mid.watch) }); if (p.length && p.length < bl) { bl = p.length; best = t; bp = p; } });
+    cand.forEach(function (t) { var p = pathTo(t.cx, t.cy, { avoid: (G.auto === 'bad' || midWrong) ? null : function (x) { return x.id !== exp.id; }, danger: !(G.pow > 0) && (G.auto === 'good' || (G.auto === 'mid' && G.mid.watch)) }); if (p.length && p.length < bl) { bl = p.length; best = t; bp = p; } });
     if (bp) { P.path = [bp[0]]; P.dbg = best.id + '@' + best.cx + ',' + best.cy + ' len' + bl + ' from ' + P.cx + ',' + P.cy; }
   }
 
@@ -652,7 +710,7 @@
       var k = g + '-' + u, b = S.endless[g] || 0; if (G.solved > b) S.endless[g] = G.solved; G.newBest = G.solved > b && b > 0; win = true;
     } else if (win) {
       if (d.rush) { var th = d.bonus ? [3, 6, 9] : (d.rush > 50 ? [4, 7, 10] : [4, 6, 9]); stars = G.rushN >= th[2] ? 3 : G.rushN >= th[1] ? 2 : G.rushN >= th[0] ? 1 : 0; if (d.bonus && stars < 1 && G.rushN >= 1) stars = 1; if (stars === 0) win = false; }
-      else { var lc = Math.ceil(G.lost); stars = lc === 0 ? 3 : lc === 1 ? 2 : 1; }
+      else { var lc0 = Math.ceil(G.lost), lc = Math.ceil(Math.max(0, G.lost - Math.floor(G.bumps / 3))), sOf = function (x) { return x === 0 ? 3 : x === 1 ? 2 : 1; }; stars = sOf(lc); G.saved = stars > sOf(lc0); }
     }
     var gain = G.coins + (win ? stars * 2 : 0);
     S.coins += gain; G.gain = gain; G.stars = stars;
@@ -663,11 +721,12 @@
       try { CL.round({ grade: g, unit: u, round: ri + 1, stars: stars, done: cleared(g, u), starSum: starSum(g, u), learned: learnedCount(g, u), total: SM.unitTotal(g, u), redo: G.redo }); } catch (e) {}
     }
     G.unlocked = unlockCount(g) - unlockBefore;
+    if (G.bumps > 0) { var hb = {}; try { hb = JSON.parse(sessionStorage.getItem('sm:hunt') || '{}') || {}; } catch (e) { hb = {}; } G.huntBest = hb[g] || 0; if (G.bumps > G.huntBest) { hb[g] = G.bumps; try { if (AUTO === null) sessionStorage.setItem('sm:hunt', JSON.stringify(hb)); } catch (e) {} } }
     save();
     G.win = win;
     if (!G.endless) { var fk = failKey(g, u, ri); if (win) delete FAILS[fk]; else FAILS[fk] = Math.min(3, (FAILS[fk] || 0) + 1); saveFails(); }
     document.title = 'END ' + (win ? 'win' : 'lose') + ' r=' + (ri + 1) + ' stars=' + stars + ' hearts=' + G.hearts + ' sim=' + G.simT.toFixed(1) + ' solved=' + G.solved + ' learned=' + G.newLearn;
-    if (G.auto !== null) { G.res = { g: g, u: u, ri: ri, win: win, stars: stars, hearts: G.hearts, sim: G.simT, solved: G.solved, newLearn: G.newLearn, kind: d.kind, log: G.log.join(' ') }; if (SMG.onEnd) SMG.onEnd(G.res); return; }
+    if (G.auto !== null) { G.res = { g: g, u: u, ri: ri, win: win, stars: stars, hearts: G.hearts, sim: G.simT, solved: G.solved, newLearn: G.newLearn, kind: d.kind, bumps: G.bumps, powN: G.powN, coins: G.coins, log: G.log.join(' ') }; if (SMG.onEnd) SMG.onEnd(G.res); return; }
     win ? SFX.win() : SFX.lose(); try { speechSynthesis.cancel(); } catch (e) {}
     setTimeout(showResult, 650);
   }
@@ -683,7 +742,9 @@
     } else {
       h = '<div class="ic">' + (g === 4 ? '🌰' : '🔧') + '</div><h2>아쉬워요! 다시 해 봐요</h2>';
     }
-    h += '<div class="row"><span class="chipn">' + (g === 4 ? '🌰' : '🔩') + ' +' + G.gain + '</span>' + (G.newLearn ? '<span class="chipn">새로 익힌 🌟 ' + G.newLearn + '</span>' : '') + '</div>';
+    h += '<div class="row"><span class="chipn">' + (g === 4 ? '🌰' : '🔩') + ' +' + G.gain + '</span>' + (G.newLearn ? '<span class="chipn">새로 익힌 🌟 ' + G.newLearn + '</span>' : '') + (G.bumps ? '<span class="chipn">' + (g === 4 ? '🦊' : '🛸') + ' 잡기 ×' + G.bumps + '</span>' : '') + '</div>';
+    if (G.bumps && win && !G.endless && G.saved) h += '<p class="new">방해꾼을 잡아서 별을 지켰어요!</p>';
+    else if (G.bumps >= 2 && G.bumps > (G.huntBest || 0)) h += '<p class="new">오늘 잡기 최고 기록!</p>';
     if (G.unlocked > 0) h += '<p class="new">새 꾸미기가 열렸어요!</p>';
     h += '<div class="row">';
     var last = G.ri >= NR - 1;
@@ -736,19 +797,37 @@
     A.drawGates(c, th, G.m, G.ox, G.oy, cell, t);
     G.items.forEach(function (it) { if (it.life < 3 && Math.floor(t * 6) & 1) return; A.drawItem(c, g, G.ox + (it.cx + 0.5) * cell, G.oy + (it.cy + 0.5) * cell, cell, it, t); if (it.fork) { c.save(); c.font = '900 ' + Math.max(11, Math.round(cell * 0.26)) + 'px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 4; c.fillStyle = '#fff'; var lx = G.ox + (it.cx + 0.5) * cell, ly = G.oy + (it.cy + 0.5) * cell + (it.cy >= G.rows - 1 ? -cell * 0.46 : cell * 0.46); c.strokeText(FORKNAME[it.k], lx, ly); c.fillText(FORKNAME[it.k], lx, ly); c.restore(); } });
     G.tokens.forEach(function (tk) { if (tk.alive) A.drawToken(c, g, th, G.ox + (tk.cx + 0.5) * cell, G.oy + (tk.cy + 0.5) * cell, cell, tk, t, { x0: G.ox + 2, x1: G.ox + G.cols * cell - 2 }); });
+    var powOn = G.pow > 0, scaredNow = powOn && (G.pow > 0.9 || Math.floor(t * 9) & 1);
     G.chasers.forEach(function (ch) {
-      var p = pos(ch); A.drawChaser(c, g, G.ox + p[0] * cell, G.oy + p[1] * cell, cell * 0.5, ch.face, t, { boss: ch.boss, zone: G.zone, frozen: ch.frozen, sleep: ch.sleep });
+      var p = pos(ch); A.drawChaser(c, g, G.ox + p[0] * cell + (powOn && ch.sleep <= 0 ? Math.sin(t * 40 + p[1]) * cell * 0.03 : 0), G.oy + p[1] * cell, cell * 0.5, ch.face, t, { boss: ch.boss, zone: G.zone, frozen: ch.frozen, sleep: ch.sleep, scared: scaredNow && ch.sleep <= 0, rage: powOn ? 0 : G.rage });
     });
     if (P) {
       var pp = pos(P);
       if (!(P.inv > 0 && Math.floor(t * 10) & 1)) A.drawPlayer(c, g, G.ox + pp[0] * cell, G.oy + pp[1] * cell, cell * 0.46 * (1 + Math.max(0, G.pulse || 0) * 0.7), P.face, t, S.skin[g], P.moving, (t % 3.2) < 0.12);
+      var hx = G.ox + pp[0] * cell, hy = G.oy + pp[1] * cell;
+      if (powOn) { // 힘: 줄어드는 금빛 고리
+        var pf = G.pow / POW_T, blink = G.pow < 0.9 && (Math.floor(t * 9) & 1);
+        c.save(); c.lineCap = 'round'; c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = cell * 0.05; c.beginPath(); c.arc(hx, hy, cell * 0.56, 0, 6.3); c.stroke();
+        c.strokeStyle = blink ? '#fff' : '#ffd23f'; c.shadowColor = '#ffb300'; c.shadowBlur = 12; c.lineWidth = cell * 0.09; c.beginPath(); c.arc(hx, hy, cell * 0.56, -Math.PI / 2, -Math.PI / 2 + 6.283 * pf); c.stroke();
+        c.shadowBlur = 0; c.fillStyle = '#fff6a8'; for (var sk = 0; sk < 4; sk++) { var sa = t * 5 + sk * 1.571; c.save(); c.translate(hx + Math.cos(sa) * cell * 0.56, hy + Math.sin(sa) * cell * 0.56); star(c, cell * 0.07); c.restore(); }
+        c.restore();
+      } else if (G.chasers.length && !Q.has('nopow') && (G.state === 'play' || G.state === 'ready')) { // 힘 모으기 세 칸
+        var ready = G.chg >= 2, pr = cell * 0.058 * (1 + (G.chgT > 0 ? G.chgT * 1.6 : 0)), py0 = hy - cell * 0.6 < G.oy + pr + 3 ? hy + cell * 0.6 : hy - cell * 0.6;
+        for (var pi = 0; pi < 3; pi++) {
+          var on = pi < G.chg, pxx = hx + (pi - 1) * cell * 0.19, pyy = py0 + (ready && on ? Math.sin(t * 9 + pi) * cell * 0.025 : 0);
+          c.fillStyle = on ? (ready ? '#ffb300' : '#ffd23f') : 'rgba(255,255,255,.55)'; c.strokeStyle = on ? '#b36b00' : 'rgba(0,0,0,.35)'; c.lineWidth = 1.5;
+          c.beginPath(); c.arc(pxx, pyy, on ? pr : pr * 0.8, 0, 6.3); c.fill(); c.stroke();
+        }
+      }
       if (P.boost > 0) { c.strokeStyle = 'rgba(255,224,102,.8)'; c.lineWidth = 3; c.beginPath(); c.arc(G.ox + pp[0] * cell, G.oy + pp[1] * cell, cell * 0.45, 0, 6.3); c.stroke(); }
     }
     // 반짝·글자
     G.fx.forEach(function (f) {
       var a = Math.max(0, Math.min(1, f.life / f.max * 1.5));
+      if (f.type === 'ring') { var rk = 1 - f.life / f.max; c.globalAlpha = (1 - rk) * 0.9; c.strokeStyle = f.col; c.lineWidth = cell * 0.09 * (1 - rk) + 1; c.beginPath(); c.arc(G.ox + f.x * cell, G.oy + f.y * cell, cell * (0.3 + f.r * rk), 0, 6.3); c.stroke(); c.globalAlpha = 1; }
+      if (f.type === 'fly') { var fk = 1 - f.life / f.max; c.save(); c.globalAlpha = 1 - fk * fk; c.translate(G.ox + f.x * cell, G.oy + f.y * cell); c.rotate(fk * 9 * (f.vx < 0 ? -1 : 1)); A.drawChaser(c, g, 0, 0, cell * 0.5 * (1 - fk * 0.5), f.face, t, { boss: f.boss, zone: G.zone, frozen: 0, sleep: 0, scared: true, rage: 0 }); c.restore(); c.globalAlpha = 1; }
       if (f.type === 'dot') { c.globalAlpha = a; c.fillStyle = f.col; A.circ(c, G.ox + f.x * cell, G.oy + f.y * cell, cell * 0.06); c.globalAlpha = 1; }
-      if (f.type === 'txt') { c.globalAlpha = a; c.fillStyle = f.col; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 4; c.font = '900 ' + Math.round(cell * 0.4) + 'px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.strokeText(f.txt, G.ox + f.x * cell, G.oy + f.y * cell); c.fillText(f.txt, G.ox + f.x * cell, G.oy + f.y * cell); c.globalAlpha = 1; }
+      if (f.type === 'txt') { c.globalAlpha = a; c.fillStyle = f.col; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 4; c.font = '900 ' + Math.round(cell * 0.4) + 'px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; var tw = c.measureText(f.txt).width / 2 + 4, tx2 = Math.max(tw, Math.min(W - tw, G.ox + f.x * cell)), ty2 = Math.max(cell * 0.42, G.oy + f.y * cell); c.strokeText(f.txt, tx2, ty2); c.fillText(f.txt, tx2, ty2); c.globalAlpha = 1; }
     });
     // 어둠
     if (hasMod('dark') && P) {
@@ -761,7 +840,7 @@
       c.drawImage(dk, 0, 0, W, H);
       // 어둠 속 힌트: 칩 반짝, 방해꾼 눈
       G.tokens.forEach(function (tk) { if (!tk.alive) return; var x = G.ox + (tk.cx + 0.5) * cell, y = G.oy + (tk.cy + 0.5) * cell; if (Math.hypot(x - cxp, y - cyp) > rad * 0.9) { c.fillStyle = 'rgba(255,240,160,' + (0.35 + 0.25 * Math.sin(t * 4 + tk.ph)) + ')'; A.circ(c, x, y, cell * 0.08); } });
-      G.chasers.forEach(function (ch) { var p = pos(ch), x = G.ox + p[0] * cell, y = G.oy + p[1] * cell; if (Math.hypot(x - cxp, y - cyp) > rad * 0.85) { c.fillStyle = 'rgba(255,60,60,.9)'; A.circ(c, x - cell * 0.1, y - cell * 0.05, cell * 0.05); A.circ(c, x + cell * 0.1, y - cell * 0.05, cell * 0.05); } });
+      G.chasers.forEach(function (ch) { var p = pos(ch), x = G.ox + p[0] * cell, y = G.oy + p[1] * cell; if (Math.hypot(x - cxp, y - cyp) > rad * 0.85) { c.fillStyle = scaredNow && ch.sleep <= 0 ? 'rgba(120,190,255,.95)' : 'rgba(255,60,60,.9)'; A.circ(c, x - cell * 0.1, y - cell * 0.05, cell * 0.05); A.circ(c, x + cell * 0.1, y - cell * 0.05, cell * 0.05); } });
     }
     if (G.hurt > 0) { c.fillStyle = 'rgba(255,40,40,' + Math.min(0.35, G.hurt * 0.6) + ')'; c.fillRect(0, 0, W, H); }
     // 상태 표시
@@ -772,6 +851,7 @@
       c.fillStyle = G.combo >= 5 ? 'rgba(255,120,30,.92)' : 'rgba(0,0,0,.55)'; A.rr(c, -48, -15, 96, 30, 15); c.fill();
       c.fillStyle = '#fff'; c.font = '800 16px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText((G.combo >= 5 ? '🔥 ' : '') + '연속 ' + G.combo, 0, 1); c.restore();
     }
+    if (G.bumps > 0) { badge((g === 4 ? '🦊' : '🛸') + ' ×' + G.bumps, G.rage / 5); }
     if (P && P.inv > 2.5) badge('🛡️ ' + Math.ceil(P.inv) + '초', P.inv / 10);
     if (P && P.boost > 0) badge('⚡ ' + Math.ceil(P.boost) + '초', P.boost / 6);
     if (G.mapT > 0) badge('🗺️ ' + Math.ceil(G.mapT) + '초', G.mapT / 7);
@@ -784,21 +864,28 @@
     if (G.state !== 'play' && G.state !== 'between' && G.state !== 'ready') return;
     if (G.auto) return;
     var i = P.hold.indexOf(d); if (i >= 0) P.hold.splice(i, 1); P.hold.push(d);
-    P.want = d; P.wantT = 0.16; P.path = []; P.run = -1;
+    P.want = d; P.wantT = 0.16; P.path = []; P.run = -1; P.hunt = null;
     var moving = P.nx !== P.cx || P.ny !== P.cy;
     if (moving && d === ((P.dir + 2) & 3) && !hasMod('ice')) { var tx = P.cx, ty = P.cy; P.cx = P.nx; P.cy = P.ny; P.nx = tx; P.ny = ty; P.t = 1 - P.t; P.dir = d; if (DX[d]) P.face = DX[d]; }
   }
   function releaseDir(d) { var i = P.hold.indexOf(d); if (i >= 0) P.hold.splice(i, 1); }
   function swipe(d) {
     if (G.state !== 'play' && G.state !== 'between') return;
-    P.path = []; P.hold = []; P.run = d; P.want = d; P.wantT = 0.16;
+    P.path = []; P.hold = []; P.run = d; P.want = d; P.wantT = 0.16; P.hunt = null;
     var moving = P.nx !== P.cx || P.ny !== P.cy;
     if (moving && d === ((P.dir + 2) & 3) && !hasMod('ice')) { var tx = P.cx, ty = P.cy; P.cx = P.nx; P.cy = P.ny; P.nx = tx; P.ny = ty; P.t = 1 - P.t; P.dir = d; if (DX[d]) P.face = DX[d]; }
   }
+  function huntPath() { var c = P.hunt; if (!c) return []; return pathTo(c.nx, c.ny, { avoid: function (t) { return !(G.step && G.step.expect[G.k] && t.id === G.step.expect[G.k].id); } }); }
   function tapCell(px, py) {
     if (G.state !== 'play' && G.state !== 'between') return;
     var x = Math.floor((px - G.ox) / G.cell), y = Math.floor((py - G.oy) / G.cell);
     if (x < 0 || y < 0 || x >= G.cols || y >= G.rows) return;
+    P.hunt = null;
+    if (G.pow > 0) { // 힘이 있을 때 방해꾼(둘레 한 칸)을 누르면 따라가며 쫓는다
+      var fx = (px - G.ox) / G.cell, fy = (py - G.oy) / G.cell, bestC = null, bd = 1.5;
+      G.chasers.forEach(function (c) { if (c.sleep > 0) return; var cp = pos(c), dd = Math.hypot(cp[0] - fx, cp[1] - fy); if (dd < bd) { bd = dd; bestC = c; } });
+      if (bestC) { P.hunt = bestC; P.hold = []; P.run = -1; P.want = -1; P.path = huntPath(); return; }
+    }
     // 눌린 칸이 가까운 길 위의 칩이면 정확히 그쪽으로
     var p = pathTo(x, y, { avoid: function (t) { return !(G.step && G.step.expect[G.k] && t.id === G.step.expect[G.k].id); } });
     if (!p.length) return;

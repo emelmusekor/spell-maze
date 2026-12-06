@@ -5,7 +5,7 @@
   var Q = new URLSearchParams(location.search), AUTO = SMG.AUTO;
   SMG.load();
   var S = SMG.S(), L = SMG.L();
-  window.onerror = function (m, s, l) { document.title = 'ERR ' + m + ' @' + String(s).split('/').pop() + ':' + l; };
+  window.onerror = function (m, s, l) { (window.__err = window.__err || []).push(m + ' @' + String(s).split('/').pop() + ':' + l); document.title = 'ERR ' + m + ' @' + String(s).split('/').pop() + ':' + l; };
   window.addEventListener('unhandledrejection', function (e) { document.title = 'ERR ' + (e.reason && e.reason.message || e.reason); });
 
   function setTheme(g) { document.body.className = document.body.className.replace(/\bg[46]\b/g, '').trim() + ' g' + g; }
