@@ -142,3 +142,6 @@ body.g6 .upg button{color:#04223a}.upg button:disabled{opacity:.4}
 #slots.shake{animation:sk .35s}
 #slots.done{animation:sdn .55s}
 .sl.pop2{animation:sp2 .28s}
+
+/* 넓은 화면(교실 TV 1920)에서 단원 카드를 가운데 알맞은 폭으로 (2026-12-16) */
+#title>.gradeRow,#title>#unitGrid{width:100%;max-width:1000px;margin-left:auto;margin-right:auto;box-sizing:border-box}
