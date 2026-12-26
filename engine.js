@@ -67,19 +67,19 @@
     }, 420);
   }
   function musicStop() { if (musicTimer) { clearInterval(musicTimer); musicTimer = 0; } }
-  var voice = null, sayFail = 0, noSnd = false;
+  var voice = null, sayFail = 0, sayN = 0, noSnd = false;
   try { noSnd = sessionStorage.getItem('sm:nosnd') === '1'; } catch (e) {}
   function say(text) {
     if (!S.snd || MUTE || !window.speechSynthesis) return;
     try {
       speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text), started = false; u.lang = 'en-US'; u.rate = G.g === 4 ? 0.8 : 0.9;
+      var u = new SpeechSynthesisUtterance(text), started = false, my = ++sayN; u.lang = 'en-US'; u.rate = G.g === 4 ? 0.8 : 0.9;
       if (!voice) { var vs = speechSynthesis.getVoices(); voice = vs.filter(function (v) { return /^en[-_]US/i.test(v.lang); })[0] || vs.filter(function (v) { return /^en/i.test(v.lang); })[0] || null; }
       if (voice) u.voice = voice;
       u.onstart = function () { started = true; sayFail = 0; };
       speechSynthesis.speak(u);
       // 말이 시작되지 않는 기기: 두 번 연달아 안 되면 글자로 바꿔 보여 준다
-      setTimeout(function () { if (!started && !G.paused && !document.hidden) { sayFail++; if (sayFail >= 2 && !noSnd) { setNoSnd(true); } } }, 2500);
+      setTimeout(function () { if (!started && my === sayN && !G.paused && !document.hidden) { sayFail++; if (sayFail >= 2 && !noSnd) { setNoSnd(true); } } }, 2500);
     } catch (e) {}
   }
   function setNoSnd(v) {
@@ -146,10 +146,10 @@
     G.rushN = 0; G.rushT = (def.rush || 0) + (def.rush && G.help >= 2 ? 10 : 0); G.si = -1;
     G.spd = (g === 4 ? 4.3 : 4.8) * (1 + 0.07 * S.upg.spd);
     $('#bPause').style.display = '';
-    showScreen('game'); sizeCanvas();
+    showScreen('game'); $('#pbar').style.minHeight = ''; if (G.steps.length) holdBar(G.steps); sizeCanvas();
     setupMaze(true);
     renderHearts(); renderName();
-    $('#slots').innerHTML = ''; $('#ptxt').innerHTML = ''; $('#pimg').textContent = ''; $('#pbar').classList.remove('hasHear');
+    clearBar();
     try { CL.begin(); } catch (e) {}
     if (AUTO !== null) { G.state = 'ready'; G.readyT = 0.3; beginStep(0); }
     else showIntro();
@@ -212,15 +212,28 @@
   function nextStepData(i) {
     if (G.steps[i]) return G.steps[i];
     var kind;
-    if (G.endless) kind = G.kinds[Math.floor(G.rng() * G.kinds.length)];
-    else if (G.def.rush) kind = G.def.rk[i % G.def.rk.length];
+    if (G.endless) { // 처음에는 짧은 낱말, 갈수록 긴 문장
+      var ks = G.solved < 4 ? G.kinds.filter(function (k) { return !/^(order|dialog|qa|pick|long)$/.test(k); }) : G.kinds, s0;
+      kind = ks[Math.floor(G.rng() * ks.length)];
+      for (var t = 0; t < 8; t++) { try { s0 = SM.makeStep(kind, G.ctx); } catch (e) { s0 = SM.makeStep('room', G.ctx); } if (s0.expect.length <= 5 + G.solved * 0.5) break; }
+      return G.steps[i] = s0;
+    }
+    if (G.def.rush) kind = G.def.rk[i % G.def.rk.length];
     else return null;
     try { var st = SM.makeStep(kind, G.ctx); G.steps[i] = st; return st; } catch (e) { return SM.makeStep('room', G.ctx); }
   }
+  // 문장을 다 읽는 데 필요한 만큼 시간을 더 준다. 읽느라 서 있는 동안 방해꾼은 자고, 움직이기 시작하면 깬다
+  function readTime(st) {
+    var n = !G.def.rush && (st.prompt.en || st.style === 'wide') ? ENGR.need(G.g, [st.prompt.en || ''].concat(st.expect.concat(st.decoys).map(function (e) { return e.label; })), '', 30) : 0;
+    if (G.endless) n *= 1 - 0.5 * Math.min(1, G.solved / 40);
+    G.need = n > 9 ? n : 0; if (G.need) G.stepT += G.need - 8;
+  }
   function beginStep(i) {
-    G.si = i; var st = nextStepData(i); G.step = st; G.k = 0; G.miss = false; G.stepT = st.time * (G.g === 4 ? 1.05 : 1.2) * (G.def.boss ? 1.4 : 1) * (G.help >= 3 ? 1.5 : G.help >= 2 ? 1.25 : 1); G.stepMax = G.stepT; G.stepDelay = 0; G.respawn = [];
+    G.si = i; var st = nextStepData(i); G.step = st; G.k = 0; G.miss = false; G.stepT = st.time * (G.g === 4 ? 1.05 : 1.2) * (G.def.boss ? 1.4 : 1) * (G.help >= 3 ? 1.5 : G.help >= 2 ? 1.25 : 1); readTime(st); G.stepMax = G.stepT; G.stepDelay = 0; G.respawn = [];
+    holdBar([st]);
     if (G.endless && i > 0 && i % 3 === 0) { G.wave++; var keep = G.hearts; setupMaze(); G.hearts = keep; }
     else if (G.def.rush && i > 0 && i % 4 === 0) { var kh = G.hearts, rt = G.rushT, rn = G.rushN; setupMaze(); G.hearts = kh; G.rushT = rt; G.rushN = rn; }
+    if (G.need) G.chasers.forEach(function (c) { c.hard = c.sleep; c.sleep = Math.max(c.sleep, G.need); c.nap = 1; });
     if (isForkStep(i)) spawnFork();
     placeTokens(st);
     renderPrompt(); renderSlots(); renderName();
@@ -271,6 +284,19 @@
     });
   }
 
+  // 문제 칸은 답을 다 채웠을 때의 높이로 미리 잡는다. 놀이 중에 미로가 눌리거나 누른 칸이 어긋나지 않게
+  function barHeight(st) {
+    var bar = $('#pbar'), s0 = G.step, k0 = G.k, m0 = bar.style.minHeight, h;
+    G.step = st; G.k = 99; bar.style.minHeight = ''; renderPrompt(); renderSlots(); h = bar.offsetHeight;
+    G.step = s0; G.k = k0; bar.style.minHeight = m0; return h;
+  }
+  function holdBar(list) {
+    var bar = $('#pbar'), h = Math.max.apply(null, list.map(barHeight));
+    if (h > (parseInt(bar.style.minHeight, 10) || 0)) bar.style.minHeight = h + 'px';
+    fitStage();
+  }
+  function clearBar() { $('#slots').innerHTML = ''; $('#ptxt').innerHTML = ''; $('#pimg').textContent = ''; $('#pbar').classList.remove('hasHear'); }
+  function fitStage() { var st = $('#stage'); if (st.clientWidth !== W || st.clientHeight !== H) sizeCanvas(); }
   function renderHearts() {
     var s = ''; for (var i = 0; i < G.maxH; i++) s += i < G.hearts ? '❤️' : '🤍';
     $('#hearts').textContent = s;
@@ -294,7 +320,7 @@
     void h;
   }
   function renderSlots(pop) {
-    var st = G.step, el = $('#slots'); el.innerHTML = '';
+    var st = G.step, el = $('#slots'); el.innerHTML = ''; el.classList.toggle('many', st.slots.length > 6 && st.style !== 'letter');
     var fillOrder = {}; st.fill.forEach(function (si, j) { fillOrder[si] = j; });
     st.slots.forEach(function (s, i) {
       var d = document.createElement('span'), j = fillOrder[i];
@@ -324,8 +350,9 @@
       renderSlots(true);
       if (G.k >= st.expect.length) stepDone();
     } else {
-      G.combo = 0; G.chg = 0; (function () { var e = $('#slots'); e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); })(); G.log.push('wrong@' + G.simT.toFixed(1) + ':' + t.id + '/' + exp.id + ' at ' + t.cx + ',' + t.cy + ' dbg=' + (P.dbg || '')); var again2 = G.miss; G.miss = true; G.hurt = 0.45; G.shake = 0.3; var ans = exp.label; if (ans && ans.length > 20) ans = ans.slice(0, 19) + '…'; G.tokens.forEach(function (q) { if (q.alive && q.id === exp.id) q.hint = 2.2; });
-      if (again2 || G.endless) { G.lost++; G.hearts--; toast('정답은 ' + ans + ' · 하트 -1', 1500); } else { G.lost += 0.5; G.stepT = Math.max(3, G.stepT - 5); toast('정답은 ' + ans + ' · 시간이 줄어요', 1500); } SFX.bad(); burst(t.cx, t.cy, '#ff5a5a', 8); floatTxt(t.cx, t.cy, '아쉬워요', '#ff7a7a');
+      // 방 하나만 고르는 문제는 두 번째 실수부터 하트가 준다(아무 방이나 들어가 보고 빛나는 방을 따라가면 끝나던 것 막기)
+      G.combo = 0; G.chg = 0; (function () { var e = $('#slots'); e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); })(); G.log.push('wrong@' + G.simT.toFixed(1) + ':' + t.id + '/' + exp.id + ' at ' + t.cx + ',' + t.cy + ' dbg=' + (P.dbg || '')); var again2 = G.miss || (st.mode === 'one' && (G.missQ = (G.missQ || 0) + 1) > 1); G.miss = true; G.hurt = 0.45; G.shake = 0.3; var ans = exp.label; ans = ans && ans.length > 20 ? '빛나는 칸이 정답이에요' : '정답은 ' + ans; G.tokens.forEach(function (q) { if (q.alive && q.id === exp.id) q.hint = 2.2; });
+      if (again2 || G.endless) { G.lost++; G.hearts--; toast(ans + ' · 하트 -1', 1500); } else { G.lost += 0.5; G.stepT = Math.max(3, G.stepT - 5); toast(ans + ' · 시간이 줄어요', 1500); } SFX.bad(); burst(t.cx, t.cy, '#ff5a5a', 8); floatTxt(t.cx, t.cy, '아쉬워요', '#ff7a7a');
       try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
       if (t.need) G.respawn.push({ t: 1.6, tok: t });
       renderHearts();
@@ -523,6 +550,7 @@
 
   function moveChasers(dt) {
     G.chasers.forEach(function (c) {
+      if (c.nap && P.moving) { c.nap = 0; c.sleep = Math.max(0.6, c.hard); }
       if (c.sleep > 0) { c.sleep -= dt; if (c.sleep <= 0 && G.pd[idx(c.cx, c.cy)] >= 0 && G.pd[idx(c.cx, c.cy)] < 5) c.sleep = 0.25; return; }
       if (c.frozen > 0) { c.frozen -= dt; return; }
       c.modeT -= dt; if (P.idle > 3) c.wander = false; else if (c.modeT <= 0) { c.wander = !c.wander; c.modeT = c.wander ? (c.boss ? 2 : 3.5) : 8; }
@@ -593,7 +621,7 @@
     updateGates(dt);
     movePlayer(dt); if (G.over) return;
     // 한참 손을 떼고 있으면 하트가 줄어요
-    if (P.idle > 8 && G.stepDelay <= 0) {
+    if (P.idle > Math.max(8, G.need ? G.need + 2 : 0) && G.stepDelay <= 0) {
       G.idleT = (G.idleT || 0) + dt;
       if (G.idleT > 3.5) { G.idleT = 0; G.log.push('idle@' + G.simT.toFixed(1)); G.lost++; G.hearts--; G.hurt = 0.4; SFX.bad(); toast('움직여요!'); renderHearts(); if (G.hearts <= 0) { endRound(false); return; } }
     } else G.idleT = 0;
@@ -785,6 +813,21 @@
   }
   function star(c, r) { c.beginPath(); for (var i = 0; i < 10; i++) { var rr = i & 1 ? r * 0.45 : r, a = -Math.PI / 2 + i * Math.PI / 5; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); c.fill(); }
 
+  // 상태 표시(연속·남은 힘)
+  function status() {
+    var c = ctx, g = G.g, bx = 8, by = 8;
+    function badge(txt, frac) { c.fillStyle = 'rgba(0,0,0,.55)'; A.rr(c, bx, by, 74, 28, 14); c.fill(); c.fillStyle = '#ffe27a'; c.fillRect(bx + 8, by + 22, 58 * Math.max(0, Math.min(1, frac)), 3); c.fillStyle = '#fff'; c.font = '800 15px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, bx + 37, by + 12); by += 34; }
+    if ((G.combo || 0) >= 2) {
+      var cs = 1 + Math.max(0, G.comboT - 0.8) * 1.5, cw = 96 * cs; c.save(); c.translate(W - 8 - cw / 2, 8 + 15 * cs); c.scale(cs, cs);
+      c.fillStyle = G.combo >= 5 ? 'rgba(255,120,30,.92)' : 'rgba(0,0,0,.55)'; A.rr(c, -48, -15, 96, 30, 15); c.fill();
+      c.fillStyle = '#fff'; c.font = '800 16px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText((G.combo >= 5 ? '🔥 ' : '') + '연속 ' + G.combo, 0, 1); c.restore();
+    }
+    if (G.bumps > 0) { badge((g === 4 ? '🦊' : '🛸') + ' ×' + G.bumps, G.rage / 5); }
+    if (P && P.inv > 2.5) badge('🛡️ ' + Math.ceil(P.inv) + '초', P.inv / 10);
+    if (P && P.boost > 0) badge('⚡ ' + Math.ceil(P.boost) + '초', P.boost / 6);
+    if (G.mapT > 0) badge('🗺️ ' + Math.ceil(G.mapT) + '초', G.mapT / 7);
+    if (G.chasers.length && G.chasers[0].frozen > 0) badge('❄️ ' + Math.ceil(G.chasers[0].frozen) + '초', G.chasers[0].frozen / 6);
+  }
   var dk = document.createElement('canvas'), dkc = dk.getContext('2d');
   function draw() {
     var c = ctx, g = G.g;
@@ -805,11 +848,16 @@
     A.drawWalls(c, th, G.m, G.ox, G.oy, cell, t);
     A.drawGates(c, th, G.m, G.ox, G.oy, cell, t);
     G.items.forEach(function (it) { if (it.life < 3 && Math.floor(t * 6) & 1) return; A.drawItem(c, g, G.ox + (it.cx + 0.5) * cell, G.oy + (it.cy + 0.5) * cell, cell, it, t); if (it.fork) { c.save(); c.font = '900 ' + Math.max(11, Math.round(cell * 0.26)) + 'px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 4; c.fillStyle = '#fff'; var lx = G.ox + (it.cx + 0.5) * cell, ly = G.oy + (it.cy + 0.5) * cell + (it.cy >= G.rows - 1 ? -cell * 0.46 : cell * 0.46); c.strokeText(FORKNAME[it.k], lx, ly); c.fillText(FORKNAME[it.k], lx, ly); c.restore(); } });
-    G.tokens.forEach(function (tk) { if (tk.alive) A.drawToken(c, g, th, G.ox + (tk.cx + 0.5) * cell, G.oy + (tk.cy + 0.5) * cell, cell, tk, t, { x0: G.ox + 2, x1: G.ox + G.cols * cell - 2 }); });
     var powOn = G.pow > 0, scaredNow = powOn && (G.pow > 0.9 || Math.floor(t * 9) & 1);
-    G.chasers.forEach(function (ch) {
+    // 읽는 동안 잠든 방해꾼과 상태 표시는 글자 칩 뒤에 그린다(답을 가리지 않게)
+    function foes(nap) { G.chasers.forEach(function (ch) {
+      if (!!(ch.nap && ch.sleep > 0) !== nap) return;
       var p = pos(ch); A.drawChaser(c, g, G.ox + p[0] * cell + (powOn && ch.sleep <= 0 ? Math.sin(t * 40 + p[1]) * cell * 0.03 : 0), G.oy + p[1] * cell, cell * 0.5, ch.face, t, { boss: ch.boss, zone: G.zone, frozen: ch.frozen, sleep: ch.sleep, scared: scaredNow && ch.sleep <= 0, rage: powOn ? 0 : G.rage });
-    });
+    }); }
+    if (!hasMod('dark')) status();
+    foes(true);
+    G.tokens.forEach(function (tk) { if (tk.alive) A.drawToken(c, g, th, G.ox + (tk.cx + 0.5) * cell, G.oy + (tk.cy + 0.5) * cell, cell, tk, t, { x0: G.ox + 2, x1: G.ox + G.cols * cell - 2 }); });
+    foes(false);
     if (P) {
       var pp = pos(P);
       if (!(P.inv > 0 && Math.floor(t * 10) & 1)) A.drawPlayer(c, g, G.ox + pp[0] * cell, G.oy + pp[1] * cell, cell * 0.46 * (1 + Math.max(0, G.pulse || 0) * 0.7), P.face, t, S.skin[g], P.moving, (t % 3.2) < 0.12);
@@ -852,19 +900,7 @@
       G.chasers.forEach(function (ch) { var p = pos(ch), x = G.ox + p[0] * cell, y = G.oy + p[1] * cell; if (Math.hypot(x - cxp, y - cyp) > rad * 0.85) { c.fillStyle = scaredNow && ch.sleep <= 0 ? 'rgba(120,190,255,.95)' : 'rgba(255,60,60,.9)'; A.circ(c, x - cell * 0.1, y - cell * 0.05, cell * 0.05); A.circ(c, x + cell * 0.1, y - cell * 0.05, cell * 0.05); } });
     }
     if (G.hurt > 0) { c.fillStyle = 'rgba(255,40,40,' + Math.min(0.35, G.hurt * 0.6) + ')'; c.fillRect(0, 0, W, H); }
-    // 상태 표시
-    var bx = 8, by = 8;
-    function badge(txt, frac) { c.fillStyle = 'rgba(0,0,0,.55)'; A.rr(c, bx, by, 74, 28, 14); c.fill(); c.fillStyle = '#ffe27a'; c.fillRect(bx + 8, by + 22, 58 * Math.max(0, Math.min(1, frac)), 3); c.fillStyle = '#fff'; c.font = '800 15px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, bx + 37, by + 12); by += 34; }
-    if ((G.combo || 0) >= 2) {
-      var cs = 1 + Math.max(0, G.comboT - 0.8) * 1.5, cw = 96 * cs; c.save(); c.translate(W - 8 - cw / 2, 8 + 15 * cs); c.scale(cs, cs);
-      c.fillStyle = G.combo >= 5 ? 'rgba(255,120,30,.92)' : 'rgba(0,0,0,.55)'; A.rr(c, -48, -15, 96, 30, 15); c.fill();
-      c.fillStyle = '#fff'; c.font = '800 16px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText((G.combo >= 5 ? '🔥 ' : '') + '연속 ' + G.combo, 0, 1); c.restore();
-    }
-    if (G.bumps > 0) { badge((g === 4 ? '🦊' : '🛸') + ' ×' + G.bumps, G.rage / 5); }
-    if (P && P.inv > 2.5) badge('🛡️ ' + Math.ceil(P.inv) + '초', P.inv / 10);
-    if (P && P.boost > 0) badge('⚡ ' + Math.ceil(P.boost) + '초', P.boost / 6);
-    if (G.mapT > 0) badge('🗺️ ' + Math.ceil(G.mapT) + '초', G.mapT / 7);
-    if (G.chasers.length && G.chasers[0].frozen > 0) badge('❄️ ' + Math.ceil(G.chasers[0].frozen) + '초', G.chasers[0].frozen / 6);
+    if (hasMod('dark')) status();
     c.restore();
   }
 
@@ -934,10 +970,11 @@
   function setPause(v) {
     if (G.state === 'none' || G.state === 'over' || G.state === 'intro') return;
     G.paused = v; $('#pauseBox').classList.toggle('show', v); refreshSnd();
+    if (v) { sayN++; try { speechSynthesis.cancel(); } catch (e) {} } else if (G.step && G.step.prompt.hear && !noVoice()) replay();
   }
   $('#bPause').onclick = function () { SFX.tap(); setPause(true); };
   $('#pResume').onclick = function () { SFX.tap(); setPause(false); };
-  $('#pQuit').onclick = function () { setPause(false); G.over = true; leaveGame(); };
+  $('#pQuit').onclick = function () { G.paused = false; $('#pauseBox').classList.remove('show'); G.over = true; leaveGame(); };
   $('#pDpad').onclick = function () { S.dpL = S.dpL ? 0 : 1; document.body.classList.toggle('dpL', !!S.dpL); save(); document.body.classList.add('dp'); };
   document.addEventListener('visibilitychange', function () { if (document.hidden && G.state === 'play') setPause(true); });
   function refreshSnd() { var t = S.snd ? '🔊' : '🔇'; $('#bSound').textContent = t; $('#pSound').textContent = S.snd ? '소리 끄기' : '소리 켜기'; }
@@ -959,7 +996,8 @@
     return true;
   }
   try { CL.back(goBack); } catch (e) {}
-  window.addEventListener('resize', function () { if (G.screen === 'game') sizeCanvas(); });
+  window.addEventListener('resize', function () { if (G.screen !== 'game') return; var ss = (G.steps || []).filter(Boolean); if (ss.length) { $('#pbar').style.minHeight = ''; holdBar(ss); if (G.step) { renderPrompt(); renderSlots(); } else clearBar(); } sizeCanvas(); });
+  if (window.ResizeObserver) new ResizeObserver(function () { if (G.screen === 'game' && G.m) fitStage(); }).observe($('#stage'));
 
   window.SMG = { end: function (w) { endRound(w); }, P: function () { return P; }, S: function () { return S; }, load: load, save: save, L: function () { return L; }, stars: stars, cleared: cleared, starSum: starSum, totalStars: totalStars, learnedCount: learnedCount, SFX: SFX, say: say, startRound: startRound, showScreen: showScreen, refreshSnd: refreshSnd, G: function () { return G; }, update: update, frame: frame, AUTO: AUTO, NR: NR, unlockCount: unlockCount, NRL: NR, sizeCanvas: sizeCanvas, ctxA: ctxA, leaveGame: leaveGame, afterLeave: function () {} };
 })();

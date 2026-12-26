@@ -32,6 +32,9 @@
   document.querySelectorAll('#title .gb').forEach(function (b) { b.onclick = function () { S.sel.g = +b.dataset.g; SMG.save(); SMG.SFX.tap(); renderTitle(); }; });
   $('#bShop').onclick = function () { SMG.SFX.tap(); openShop('title'); };
 
+  // 첫 화면으로 돌아오면 고르던 단원이 목록에 보이게 한다
+  function seeUnit(u) { var g = $('#unitGrid'), b = g.children[u - 1]; if (!b || g.scrollHeight <= g.clientHeight + 4) return; g.scrollTop += b.getBoundingClientRect().top - g.getBoundingClientRect().top - (g.clientHeight - b.offsetHeight) / 2; }
+
   // ---------------------------------------------------------------- 판 고르기
   function openStages(u) {
     var g = S.sel.g; S.sel.u = u; SMG.save(); setTheme(g);
@@ -60,14 +63,14 @@
     var next = 0; for (var i = 0; i < 18; i++) { if (st[i] > 0) next = i + 1; } if (next > 17) next = 17;
     var kids = grid.querySelectorAll('.sc'); if (kids[next] && next > 3) setTimeout(function () { try { kids[next].scrollIntoView({ block: 'center' }); } catch (e) {} }, 30);
   }
-  $('#stBack').onclick = function () { SMG.SFX.tap(); renderTitle(); show('title'); };
+  $('#stBack').onclick = function () { SMG.SFX.tap(); renderTitle(); show('title'); seeUnit(S.sel.u); };
   $('#stShop').onclick = function () { SMG.SFX.tap(); openShop('stages'); };
   SMG.afterLeave = function () { setTheme(S.sel.g); openStages(S.sel.u); };
 
   // ---------------------------------------------------------------- 꾸러미
   var shopTab = 'd', shopBack = 'title', dexUnit = 1;
   function openShop(from) { shopBack = from; setTheme(S.sel.g); dexUnit = S.sel.u || 1; renderShop(); show('shop'); }
-  $('#shBack').onclick = function () { SMG.SFX.tap(); if (shopBack === 'stages') openStages(S.sel.u); else { renderTitle(); show('title'); } };
+  $('#shBack').onclick = function () { SMG.SFX.tap(); if (shopBack === 'stages') openStages(S.sel.u); else { renderTitle(); show('title'); seeUnit(S.sel.u); } };
   document.querySelectorAll('#shop .gb').forEach(function (b) { b.onclick = function () { shopTab = b.dataset.t; SMG.SFX.tap(); renderShop(); }; });
   function preview(g, skin) {
     var cvp = document.createElement('canvas'); cvp.width = 128; cvp.height = 128; var c = cvp.getContext('2d');

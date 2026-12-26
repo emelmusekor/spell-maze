@@ -34,19 +34,19 @@
       D('hear', '듣고 철자', '소리를 듣고 철자를 모아요', { n: 5, ch: [1, 1.4], sz: 0.5, zone: 0 }),
       D('blank', '두 글자 비었어요', '빠진 글자 두 개를 순서대로!', { n: 8, ch: [1, 1.8], sz: 0.5, zone: 0 }),
       D('order', '문장 조립', '낱말 칩을 주워 문장을 완성해요', { n: 5, ch: [1, 1.8], sz: 0.6, zone: 0 }),
-      D('qa', '질문과 대답', '질문에 맞는 대답 방을 찾아요', { n: 9, ch: [1, 1.9], sz: 0.6, zone: 0 }),
+      D('qa', '질문과 대답', '질문에 맞는 대답 방을 찾아요', { n: 7, ch: [1, 1.9], sz: 0.6, zone: 0 }),
       D('boss', '경비 드론 대장', '드론의 추격을 따돌려요!', { mix: ['room', 'hear', 'blank', 'order', 'qa'], n: 6, ch: [1, 2.2], sz: 0.8, zone: 0, boss: 1 }),
       D('long', '긴 낱말 해독', '가짜 글자를 피해 긴 낱말을!', { n: 4, ch: [1, 1.8], sz: 0.7, zone: 1 }),
       D('dialog', '대답 만들기', '질문에 맞는 대답 문장을 만들어요', { n: 5, ch: [1, 2.3], sz: 0.7, zone: 1 }),
-      D('pick', '어순 점검', '어순이 맞는 문장 방을 찾아요', { n: 8, ch: [1, 2.3], sz: 0.7, zone: 1 }),
+      D('pick', '어순 점검', '어순이 맞는 문장 방을 찾아요', { n: 7, ch: [1, 2.3], sz: 0.7, zone: 1 }),
       D('blank', '얼음 복도', '미끄러워요! 벽까지 쭉 미끄러져요', { n: 8, ch: [1, 2.2], sz: 0.8, mods: ['ice'], zone: 1 }),
       D('hear', '정전 구역', '불이 꺼졌어요, 소리를 들어요', { n: 5, ch: [1, 1.8], sz: 0.8, mods: ['dark'], zone: 1 }),
       D('boss', '화물칸 경비 로봇', '두 대가 쫓아와요!', { mix: ['qa', 'room', 'pick', 'order', 'room'], n: 5, ch: [2, 1.5], sz: 0.9, zone: 1, boss: 2 }),
       D('order', '어두운 문장', '어둠 속에서 문장을 조립해요', { n: 5, ch: [1, 2.4], sz: 0.9, mods: ['dark'], zone: 2 }),
-      D('rush', '보너스 격납고', '추격 없음! 낱말 방을 최대한 많이', { rush: 45, ch: [0, 0], sz: 0.7, rk: ['room', 'qa'], zone: 2, bonus: 1, pool: 'mix' }),
-      D('qa', '지난 단원 복습', '지난 단원 질문도 나와요', { n: 11, ch: [1, 2.5], sz: 0.9, pool: 'prev', zone: 2 }),
+      D('rush', '보너스 격납고', '추격 없음! 낱말 방을 최대한 많이', { rush: 45, ch: [0, 0], sz: 0.7, rk: ['room', 'firstL'], zone: 2, bonus: 1, pool: 'mix' }),
+      D('qa', '지난 단원 복습', '지난 단원 질문도 나와요', { n: 8, ch: [1, 2.5], sz: 0.9, pool: 'prev', zone: 2 }),
       D('long', '움직이는 벽', '벽이 열렸다 닫혀요', { n: 4, ch: [1, 1.9], sz: 0.9, mods: ['shift'], zone: 2 }),
-      D('rush', '초고속 질주', '순간이동으로 빠르게 방을 찾아요', { rush: 55, ch: [1, 2.2], sz: 0.8, rk: ['room', 'qa', 'pick'], mods: ['tele'], pool: 'mix', zone: 2 }),
+      D('rush', '초고속 질주', '순간이동으로 빠르게 방을 찾아요', { rush: 55, ch: [1, 2.2], sz: 0.8, rk: ['room', 'room', 'firstL'], mods: ['tele'], pool: 'mix', zone: 2 }),
       D('boss', '메인 컴퓨터', '마지막 보스! 모든 방식이 나와요', { mix: ['dialog', 'pick', 'long', 'room', 'qa', 'order', 'hear'], n: 5, ch: [2, 1.6], sz: 0.9, mods: ['dark'], zone: 2, boss: 3, pool: 'mix' })
     ]
   };
@@ -180,7 +180,7 @@
   }
 
   function hearpicStep(it, ctx) {
-    var g = ctx.g, pool = words(g, unitRange(g, 12, 'mix')).filter(function (x) { return x.w.emoji && x.w.en !== it.w.en && x.w.emoji !== it.w.emoji && !koConflict(x.w.ko, it.w.ko); });
+    var g = ctx.g, pool = words(g, unitRange(g, 12, 'mix')).filter(function (x) { return x.w.emoji && x.w.en !== it.w.en && x.w.emoji !== it.w.emoji && !koConflict(x.w.ko, it.w.ko) && !ENGR.look(it.w.en, x.w.en); });
     var near = pool.filter(function (x) { return x.u === it.u; });
     var ds = choose(near.length >= 2 ? near : pool, 2, ctx.rng, null, null);
     var seen = {}; seen[it.w.emoji] = 1; ds = ds.filter(function (x) { if (seen[x.w.emoji]) return false; seen[x.w.emoji] = 1; return true; });
@@ -201,54 +201,26 @@
     return { kind: kind, src: it, mode: 'seq', style: 'word', prompt: prompt, speak: ex.join(' '), slots: ex.map(function () { return { t: '', ok: false, wide: 1 }; }), fill: ex.map(function (_, i) { return i; }), expect: ex.map(function (c, i) { return { id: c, label: maskChunk(c, i === 0, i === ex.length - 1), show: c }; }), decoys: ds, word: ex.join(' ') };
   }
 
-  /* 다른 물음의 대답이라도 이 물음에 맞을 수 있으면 오답 보기로 쓰지 않는다 (물음 꼴, 그 물음에 맞는 대답 꼴) */
-  var QA_CLASH = [
-    [/^How (are|about) you\b/i, /^(I'm (great|fine|good|okay|sad|happy|angry)\b|Not |No, I'm not|Yes, I am)/i],
-    [/^How('s| is) your\b/i, /^It's (sweet|salty|sour|spicy|delicious|good|great)\b/i],
-    [/^(Are|Is|Can|Do|Does|Would|Will|May|Let's)\b/i, /^(Yes|No|Sure|Sorry|Sounds|Okay|Not |I'm (great|fine|good|okay|sad|happy|angry)\b)/i],
-    [/^Do you know anything about\b/i, /^It's (sweet|salty|delicious)\b/i],
-    [/\bWhere is\b|^Where's\b/i, /^It's (on|in|under|behind|next to|near|by) (the|front)\b/i],
-    [/^How can I get\b/i, /^(Take |It's in front)/i],
-    [/^(What can we do|How about)\b/i, /^(How about|We should)\b/i],
-    [/^When is\b/i, /^It's on\b/i],
-    [/^How often\b/i, /^((One|Two|Three|Four|Five|Six) times|Once|Twice|Every)\b/i],
-    [/^Why are you (?!happy)/i, /^Because (?!I won)/i],
-    [/^(What|Where) are you going\b/i, /^I'm going to\b/i],
-    [/How much is it\?$/i, /\bwon\.$/i],
-    [/^(Who is (he|she)|What does (he|she) do)\b/i, /^(He|She)'s (a|an|my)\b/i]
-  ];
-  function qaClash(q, a) {
-    if (/What do you think\?$/i.test(q) && /^I (don't )?think\b/i.test(a)) return !(/\bshe's\b/i.test(a) !== /\bshe's\b/i.test(q) && !/^I think so/i.test(a));
-    return QA_CLASH.some(function (r) { return r[0].test(q) && r[1].test(a); });
-  }
+  /* 다른 물음의 대답이라도 이 물음에 맞을 수 있으면 빼고(ENGR.clash), 끝 부호는 정답과 같게(ENGR.marks) */
   function qaStep(it, ctx) {
-    var g = ctx.g, q = it.q, nd = g === 4 ? 2 : 3;
-    var ban = {}; qas(g, unitRange(g, 12, 'mix')).forEach(function (x) { if (x.q.q === q.q || qaClash(q.q, x.q.a)) ban[x.q.a] = 1; });
-    var near = qas(g, unitRange(g, it.u, 'unit')).filter(function (x) { return !ban[x.q.a]; });
-    var far = qas(g, unitRange(g, 12, 'mix')).filter(function (x) { return !ban[x.q.a]; });
+    var g = ctx.g, q = it.q, nd = g === 4 ? 2 : 3, asks = /\?$/.test(q.a);
+    var all = qas(g, unitRange(g, 12, 'mix')), ban = {}; ban[q.q] = 1; all.forEach(function (x) { if (x.q.q === q.q) ban[x.q.a] = 1; });
+    // 대답이 물음꼴(How about ...?)이면 오답도 물음꼴
+    var src = asks ? shuffle(all, ctx.rng).map(function (x) { return x.q.q; }) : shuffle(qas(g, unitRange(g, it.u, 'unit')), ctx.rng).concat(shuffle(all, ctx.rng)).map(function (x) { return x.q.a; });
     var seen = {}, ds = [];
-    shuffle(near, ctx.rng).concat(shuffle(far, ctx.rng)).forEach(function (x) { if (ds.length < nd && !seen[x.q.a]) { seen[x.q.a] = 1; ds.push({ id: x.q.a, label: x.q.a }); } });
-    // 대답이 물음꼴(How about ...?)이면 보기 하나도 물음꼴로
-    if (/\?$/.test(q.a) && !ds.some(function (d) { return /\?$/.test(d.id); })) { var qq = shuffle(qas(g, unitRange(g, 12, 'mix')).map(function (x) { return x.q.q; }).filter(function (t) { return /\?$/.test(t) && t !== q.q && !qaClash(q.q, t); }), ctx.rng)[0]; if (qq) ds[0] = { id: qq, label: qq }; }
+    ENGR.marks(q.a, src.filter(function (t) { return !ban[t] && !ENGR.clash(q.q, t); })).forEach(function (t) { if (ds.length < nd && !seen[t]) { seen[t] = 1; ds.push({ id: t, label: t }); } });
     var wide = [q.a].concat(ds.map(function (d) { return d.id; })).some(function (a) { return a.length > 16; });
     return { kind: 'qa', src: it, mode: 'one', style: wide ? 'wide' : 'word', prompt: { ko: g === 4 ? q.ko[0] : '', en: q.q, emoji: '', hear: false, auto: true }, speak: q.q, say2: q.a, slots: [{ t: '', ok: false, wide: 1 }], fill: [0], expect: [{ id: q.a, label: q.a }], decoys: ds, word: q.a };
   }
 
   function pickStep(it, ctx) {
-    var s = it.s.en, ex = chunks(s), seen = {}, outs = [];
-    // 보기는 모두 같은 모양(맨 앞 대문자·끝 부호)으로 맞춘다
-    var low = ex.map(function (c, i) { return maskChunk(c, i === 0, i === ex.length - 1); }), endP = (s.match(/[.?!]+$/) || [''])[0];
-    var dress = function (a) { var r = a.slice(); if (!proper()[r[0].toLowerCase()] ) r[0] = r[0].charAt(0).toUpperCase() + r[0].slice(1); return r.join(' ') + endP; };
-    var okDress = dress(low) === s;
-    seen[s] = 1;
-    var tries = 0;
-    while (outs.length < 2 && tries++ < 40) {
-      var a = (okDress ? low : ex).slice(), i = ri(ctx.rng, a.length), j = ri(ctx.rng, a.length);
+    var s = it.s.en, w = ENGR.bare(s), seen = {}, outs = [], tries = 0; seen[s] = 1;
+    while (outs.length < 2 && tries++ < 60) {
+      var a = w.slice(), i = ri(ctx.rng, a.length), j = ri(ctx.rng, a.length);
       if (i === j || a[i] === a[j]) continue;
-      if (Math.abs(i - j) === 2 && a[(i + j) / 2] === 'and') continue; // 캔과 병 ↔ 병과 캔은 둘 다 맞는 말
       var t = a[i]; a[i] = a[j]; a[j] = t;
-      var str = okDress ? dress(a) : a.join(' ');
-      if (!seen[str] && /^\d/.test(str) === /^\d/.test(s)) { seen[str] = 1; outs.push(str); }
+      var str = ENGR.dress(s, a); // 부호 자리와 첫 글자는 바른 문장과 같게
+      if (!seen[str] && /^\d/.test(str) === /^\d/.test(s) && !ENGR.alsoOK(s, str)) { seen[str] = 1; outs.push(str); }
     }
     return { kind: 'pick', src: it, mode: 'one', style: 'wide', prompt: { ko: it.s.ko, emoji: '', hear: false }, speak: s, slots: [{ t: '', ok: false, wide: 1 }], fill: [0], expect: [{ id: s, label: s }], decoys: outs.map(function (x) { return { id: x, label: x }; }), word: s };
   }
