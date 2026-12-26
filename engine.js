@@ -351,8 +351,8 @@
       renderSlots(true);
       if (G.k >= st.expect.length) stepDone();
     } else {
-      // 방 하나만 고르는 문제는 두 번째 실수부터 하트가 줄고, 같은 문제에서 두 번 틀렸을 때만 정답 방이 빛난다(아무 방이나 들어가 보고 빛나는 방을 따라가면 끝나던 것 막기)
-      var one = st.mode === 'one', glow = !one || (st.bad = (st.bad || 0) + 1) > 1;
+      // 방이나 글자를 하나만 고르는 문제는 두 번째 실수부터 하트가 줄고, 같은 문제에서 두 번 틀렸을 때만 정답 방이 빛난다(아무 방이나 들어가 보고 빛나는 방을 따라가면 끝나던 것 막기)
+      var one = st.mode === 'one' || st.expect.length === 1, glow = !one || (st.bad = (st.bad || 0) + 1) > 1;
       G.combo = 0; G.chg = 0; (function () { var e = $('#slots'); e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); })(); G.log.push('wrong@' + G.simT.toFixed(1) + ':' + t.id + '/' + exp.id + ' at ' + t.cx + ',' + t.cy + ' dbg=' + (P.dbg || '')); var again2 = G.miss || (one && (G.missQ = (G.missQ || 0) + 1) > 1); G.miss = true; G.hurt = 0.45; G.shake = 0.3; var ans = exp.label; ans = ans && ans.length > 20 ? (glow ? '빛나는 칸이 정답이에요' : '다시 읽고 골라요') : '정답은 ' + ans; if (glow) G.tokens.forEach(function (q) { if (q.alive && q.id === exp.id) q.hint = 2.2; });
       if (again2 || G.endless) { G.lost++; G.hearts--; toast(ans + ' · 하트 -1', 1500); } else { G.lost += 0.5; G.stepT = Math.max(3, G.stepT - 5); toast(ans + ' · 시간이 줄어요', 1500); } SFX.bad(); burst(t.cx, t.cy, '#ff5a5a', 8); floatTxt(t.cx, t.cy, '아쉬워요', '#ff7a7a');
       try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
@@ -625,8 +625,8 @@
     // 한참 손을 떼고 있으면 하트가 줄어요
     if (P.idle > Math.max(8, G.need ? G.need + 2 : 0) && G.stepDelay <= 0) {
       G.idleT = (G.idleT || 0) + dt;
-      if (G.idleT > 3.5) { G.idleT = 0; G.log.push('idle@' + G.simT.toFixed(1)); G.lost++; G.hearts--; G.hurt = 0.4; SFX.bad(); toast('움직여요!'); renderHearts(); if (G.hearts <= 0) { endRound(false); return; } }
-    } else G.idleT = 0;
+      if (G.idleT > (G.need && G.idleN ? 1.8 : 3.5)) { G.idleT = 0; G.idleN = (G.idleN || 0) + 1; G.log.push('idle@' + G.simT.toFixed(1)); G.lost++; G.hearts--; G.hurt = 0.4; SFX.bad(); toast('움직여요!'); renderHearts(); if (G.hearts <= 0) { endRound(false); return; } }
+    } else G.idleT = G.idleN = 0;
     moveChasers(dt);
     // 닿았나
     var pp = pos(P);

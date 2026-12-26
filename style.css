@@ -175,3 +175,12 @@ body.g6 .msl button{background:rgba(255,255,255,.12)}
  #title .uc{height:auto}
  #title .foot{position:static;margin:0;justify-content:center}
 }
+/* 태블릿·컴퓨터 첫 화면: 단원 카드를 크게 */
+@media (min-width:768px) and (min-height:640px){
+ #title .uc{min-height:clamp(100px,16vh,132px)}
+ .uc b{font-size:19px}.uc small{font-size:15px}.uc .st{font-size:16px}
+}
+@media (min-width:1000px) and (min-height:640px){
+ #title>.gradeRow,#title>#unitGrid{max-width:1180px}
+ #title #unitGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+}
