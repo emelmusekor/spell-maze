@@ -142,6 +142,7 @@
     if (G.endless) { G.ctx = { g: g, u: 12, rng: rngG, pool: 'mix', learned: L[g], used: {}, lv: 0.8 }; G.steps = []; G.kinds = SM.kindsOf[g].filter(function (k) { return k !== 'pic' || g === 4; }); }
     else { var b = SM.buildRound(g, u, def, rngG, L[g]); G.steps = b.steps; G.ctx = b.ctx; }
     G.help = (!G.endless && (AUTO === null || Q.has('help'))) ? (AUTO !== null ? (+Q.get('help') || 0) : (FAILS[failKey(g, u, ri)] || 0)) : 0;
+    G.slowK = (G.endless || AUTO !== null) ? 1 : 1 + (PACE[g] - 1) * 0.7; if (AUTO === null && !G.endless) PACE[g] = G.slowK;
     G.maxH = (g === 6 ? 6 : 5) + S.upg.hp + (G.help >= 3 ? 3 : G.help >= 2 ? 2 : G.help >= 1 ? 1 : 0); G.hearts = G.maxH;
     G.rushN = 0; G.rushT = (def.rush || 0) + (def.rush && G.help >= 2 ? 10 : 0); G.si = -1;
     G.spd = (g === 4 ? 4.3 : 4.8) * (1 + 0.07 * S.upg.spd);
@@ -223,10 +224,19 @@
     try { var st = SM.makeStep(kind, G.ctx); G.steps[i] = st; return st; } catch (e) { return SM.makeStep('room', G.ctx); }
   }
   // 문장을 다 읽는 데 필요한 만큼 시간을 더 준다. 읽느라 서 있는 동안 방해꾼은 자고, 움직이기 시작하면 깬다
+  // 읽다가 하트를 잃으면 읽는 시간을 늘린다. 켜 둔 동안 학년마다 다음 판으로 이어진다
+  var PACE = { 4: 1, 6: 1 };
+  function moreTime() {
+    if (G.endless || G.def.rush) return;
+    G.slowK = Math.min(2.2, G.slowK + 0.35); if (AUTO === null) PACE[G.g] = G.slowK;
+    if (!G.look || G.extra) return;
+    var x = Math.max(4, G.look * 0.3); G.extra = 1; G.stepT += x; G.stepMax += x; if (G.need) G.need += x; // 이 문제는 한 번만 더 기다린다
+    G.chasers.forEach(function (c) { c.sleep = Math.max(c.sleep, x); c.hard = 0; c.nap = 1; });
+  }
   function readTime(st) {
-    var L = st.expect.concat(st.decoys).map(function (e) { return e.label; }), k = G.endless ? 1 - 0.5 * Math.min(1, G.solved / 40) : 1;
+    var L = st.expect.concat(st.decoys).map(function (e) { return e.label; }), k = G.endless ? 1 - 0.5 * Math.min(1, G.solved / 40) : G.slowK;
     var n = !G.def.rush && (st.prompt.en || st.style === 'wide') ? ENGR.need(G.g, [st.prompt.en || ''].concat(L), '', 30) * k : 0;
-    G.need = n > 9 ? n : 0; if (G.need) G.stepT += G.need - 8;
+    G.extra = 0; G.need = n > 9 ? n : 0; if (G.need) G.stepT += G.need - 8;
     G.look = G.need || (!G.def.rush && st.style === 'word' ? Math.min(9, 1 + ENGR.letters(L) / 5.5) * k : 0); // 낱말 칩을 읽는 시간
   }
   function beginStep(i) {
@@ -357,6 +367,7 @@
       if (again2 || G.endless) { G.lost++; G.hearts--; toast(ans + ' · 하트 -1', 1500); } else { G.lost += 0.5; G.stepT = Math.max(3, G.stepT - 5); toast(ans + ' · 시간이 줄어요', 1500); } SFX.bad(); burst(t.cx, t.cy, '#ff5a5a', 8); floatTxt(t.cx, t.cy, '아쉬워요', '#ff7a7a');
       try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
       if (t.need) G.respawn.push({ t: 1.6, tok: t });
+      if (one && G.look) G.chasers.forEach(function (c) { c.hard = 0; c.sleep = Math.max(c.sleep, G.look * 0.4); c.nap = 1; }); // 다시 읽을 시간
       renderHearts();
       if (G.hearts <= 0) endRound(false);
     }
@@ -443,6 +454,7 @@
       var ci = far[Math.floor(G.rng() * far.length)] || 0;
       c.cx = c.nx = ci % G.cols; c.cy = c.ny = (ci / G.cols) | 0; c.t = 0; c.sleep = 2.5;
     });
+    if (P.idle > 1.5) moreTime();
     if (G.hearts <= 0) endRound(false);
   }
   function spawnItem() {
@@ -623,10 +635,10 @@
     updateGates(dt);
     movePlayer(dt); if (G.over) return;
     // 한참 손을 떼고 있으면 하트가 줄어요
-    if (P.idle > Math.max(8, G.need ? G.need + 2 : 0) && G.stepDelay <= 0) {
+    if (P.idle > Math.max(8, G.need ? G.need + 2 : G.slowK > 1 ? G.look + 2 : 0) && G.stepDelay <= 0) {
       G.idleT = (G.idleT || 0) + dt;
-      if (G.idleT > (G.need && G.idleN ? 1.8 : 3.5)) { G.idleT = 0; G.idleN = (G.idleN || 0) + 1; G.log.push('idle@' + G.simT.toFixed(1)); G.lost++; G.hearts--; G.hurt = 0.4; SFX.bad(); toast('움직여요!'); renderHearts(); if (G.hearts <= 0) { endRound(false); return; } }
-    } else G.idleT = G.idleN = 0;
+      if (G.idleT > (G.need && G.idleN ? (G.idleN > 1 ? 0.9 : 1.8) : 3.5)) { G.idleT = 0; if (!G.idleN) moreTime(); G.idleN = (G.idleN || 0) + 1; G.log.push('idle@' + G.simT.toFixed(1)); G.lost++; G.hearts--; G.hurt = 0.4; SFX.bad(); toast('움직여요!'); renderHearts(); if (G.hearts <= 0) { endRound(false); return; } }
+    } else { G.idleT = 0; if (P.idle < 1) G.idleN = 0; }
     moveChasers(dt);
     // 닿았나
     var pp = pos(P);
@@ -656,7 +668,7 @@
       G.rushT -= dt; if (G.rushT <= 0) { endRound(true); return; }
     } else if (G.step) {
       G.stepT -= dt;
-      if (G.stepT <= 0) { G.log.push('time@' + G.simT.toFixed(1)); G.lost++; G.hearts--; G.hurt = 0.4; SFX.bad(); toast('시간이 다 됐어요!'); renderHearts(); G.stepT = G.stepMax * 0.6; G.stepMax = G.stepT; if (G.hearts <= 0) { endRound(false); return; } }
+      if (G.stepT <= 0) { G.log.push('time@' + G.simT.toFixed(1)); G.lost++; G.hearts--; G.hurt = 0.4; SFX.bad(); toast('시간이 다 됐어요!'); renderHearts(); G.stepT = G.stepMax * 0.6; G.stepMax = G.stepT; moreTime(); if (G.hearts <= 0) { endRound(false); return; } }
     }
     var frac = G.def.rush ? G.rushT / G.def.rush : (G.stepDelay > 0 ? 1 : G.stepT / (G.stepMax || 1));
     var tf = $('#tfill'); tf.style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; tf.classList.toggle('low', frac < 0.25);
