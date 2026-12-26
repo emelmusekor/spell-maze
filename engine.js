@@ -224,16 +224,17 @@
   }
   // 문장을 다 읽는 데 필요한 만큼 시간을 더 준다. 읽느라 서 있는 동안 방해꾼은 자고, 움직이기 시작하면 깬다
   function readTime(st) {
-    var n = !G.def.rush && (st.prompt.en || st.style === 'wide') ? ENGR.need(G.g, [st.prompt.en || ''].concat(st.expect.concat(st.decoys).map(function (e) { return e.label; })), '', 30) : 0;
-    if (G.endless) n *= 1 - 0.5 * Math.min(1, G.solved / 40);
+    var L = st.expect.concat(st.decoys).map(function (e) { return e.label; }), k = G.endless ? 1 - 0.5 * Math.min(1, G.solved / 40) : 1;
+    var n = !G.def.rush && (st.prompt.en || st.style === 'wide') ? ENGR.need(G.g, [st.prompt.en || ''].concat(L), '', 30) * k : 0;
     G.need = n > 9 ? n : 0; if (G.need) G.stepT += G.need - 8;
+    G.look = G.need || (!G.def.rush && st.style === 'word' ? Math.min(9, 1 + ENGR.letters(L) / 5.5) * k : 0); // 낱말 칩을 읽는 시간
   }
   function beginStep(i) {
     G.si = i; var st = nextStepData(i); G.step = st; G.k = 0; G.miss = false; G.stepT = st.time * (G.g === 4 ? 1.05 : 1.2) * (G.def.boss ? 1.4 : 1) * (G.help >= 3 ? 1.5 : G.help >= 2 ? 1.25 : 1); readTime(st); G.stepMax = G.stepT; G.stepDelay = 0; G.respawn = [];
     holdBar([st]);
     if (G.endless && i > 0 && i % 3 === 0) { G.wave++; var keep = G.hearts; setupMaze(); G.hearts = keep; }
     else if (G.def.rush && i > 0 && i % 4 === 0) { var kh = G.hearts, rt = G.rushT, rn = G.rushN; setupMaze(); G.hearts = kh; G.rushT = rt; G.rushN = rn; }
-    if (G.need) G.chasers.forEach(function (c) { c.hard = c.sleep; c.sleep = Math.max(c.sleep, G.need); c.nap = 1; });
+    if (G.look) G.chasers.forEach(function (c) { c.hard = c.sleep; c.sleep = Math.max(c.sleep, G.look); c.nap = 1; });
     if (isForkStep(i)) spawnFork();
     placeTokens(st);
     renderPrompt(); renderSlots(); renderName();
@@ -350,8 +351,9 @@
       renderSlots(true);
       if (G.k >= st.expect.length) stepDone();
     } else {
-      // 방 하나만 고르는 문제는 두 번째 실수부터 하트가 준다(아무 방이나 들어가 보고 빛나는 방을 따라가면 끝나던 것 막기)
-      G.combo = 0; G.chg = 0; (function () { var e = $('#slots'); e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); })(); G.log.push('wrong@' + G.simT.toFixed(1) + ':' + t.id + '/' + exp.id + ' at ' + t.cx + ',' + t.cy + ' dbg=' + (P.dbg || '')); var again2 = G.miss || (st.mode === 'one' && (G.missQ = (G.missQ || 0) + 1) > 1); G.miss = true; G.hurt = 0.45; G.shake = 0.3; var ans = exp.label; ans = ans && ans.length > 20 ? '빛나는 칸이 정답이에요' : '정답은 ' + ans; G.tokens.forEach(function (q) { if (q.alive && q.id === exp.id) q.hint = 2.2; });
+      // 방 하나만 고르는 문제는 두 번째 실수부터 하트가 줄고, 같은 문제에서 두 번 틀렸을 때만 정답 방이 빛난다(아무 방이나 들어가 보고 빛나는 방을 따라가면 끝나던 것 막기)
+      var one = st.mode === 'one', glow = !one || (st.bad = (st.bad || 0) + 1) > 1;
+      G.combo = 0; G.chg = 0; (function () { var e = $('#slots'); e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); })(); G.log.push('wrong@' + G.simT.toFixed(1) + ':' + t.id + '/' + exp.id + ' at ' + t.cx + ',' + t.cy + ' dbg=' + (P.dbg || '')); var again2 = G.miss || (one && (G.missQ = (G.missQ || 0) + 1) > 1); G.miss = true; G.hurt = 0.45; G.shake = 0.3; var ans = exp.label; ans = ans && ans.length > 20 ? (glow ? '빛나는 칸이 정답이에요' : '다시 읽고 골라요') : '정답은 ' + ans; if (glow) G.tokens.forEach(function (q) { if (q.alive && q.id === exp.id) q.hint = 2.2; });
       if (again2 || G.endless) { G.lost++; G.hearts--; toast(ans + ' · 하트 -1', 1500); } else { G.lost += 0.5; G.stepT = Math.max(3, G.stepT - 5); toast(ans + ' · 시간이 줄어요', 1500); } SFX.bad(); burst(t.cx, t.cy, '#ff5a5a', 8); floatTxt(t.cx, t.cy, '아쉬워요', '#ff7a7a');
       try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
       if (t.need) G.respawn.push({ t: 1.6, tok: t });
@@ -743,7 +745,7 @@
     if (G.endless) {
       var k = g + '-' + u, b = S.endless[g] || 0; if (G.solved > b) S.endless[g] = G.solved; G.newBest = G.solved > b && b > 0; win = true;
     } else if (win) {
-      if (d.rush) { var th = d.bonus ? [3, 6, 9] : (d.rush > 50 ? [4, 7, 10] : [4, 6, 9]); stars = G.rushN >= th[2] ? 3 : G.rushN >= th[1] ? 2 : G.rushN >= th[0] ? 1 : 0; if (d.bonus && stars < 1 && G.rushN >= 1) stars = 1; if (stars === 0) win = false; }
+      if (d.rush) { var th = d.bonus ? [3, 6, 9] : (d.rush > 50 ? [3, 6, 9] : [4, 6, 9]); stars = G.rushN >= th[2] ? 3 : G.rushN >= th[1] ? 2 : G.rushN >= th[0] ? 1 : 0; if (d.bonus && stars < 1 && G.rushN >= 1) stars = 1; if (stars === 0) win = false; }
       else { var lc0 = Math.ceil(G.lost), lc = Math.ceil(Math.max(0, G.lost - Math.floor(G.bumps / 3))), sOf = function (x) { return x === 0 ? 3 : x === 1 ? 2 : 1; }; stars = sOf(lc); G.saved = stars > sOf(lc0); }
     }
     var gain = G.coins + (win ? stars * 2 : 0);
@@ -849,9 +851,9 @@
     A.drawGates(c, th, G.m, G.ox, G.oy, cell, t);
     G.items.forEach(function (it) { if (it.life < 3 && Math.floor(t * 6) & 1) return; A.drawItem(c, g, G.ox + (it.cx + 0.5) * cell, G.oy + (it.cy + 0.5) * cell, cell, it, t); if (it.fork) { c.save(); c.font = '900 ' + Math.max(11, Math.round(cell * 0.26)) + 'px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 4; c.fillStyle = '#fff'; var lx = G.ox + (it.cx + 0.5) * cell, ly = G.oy + (it.cy + 0.5) * cell + (it.cy >= G.rows - 1 ? -cell * 0.46 : cell * 0.46); c.strokeText(FORKNAME[it.k], lx, ly); c.fillText(FORKNAME[it.k], lx, ly); c.restore(); } });
     var powOn = G.pow > 0, scaredNow = powOn && (G.pow > 0.9 || Math.floor(t * 9) & 1);
-    // 읽는 동안 잠든 방해꾼과 상태 표시는 글자 칩 뒤에 그린다(답을 가리지 않게)
+    // 잠든 방해꾼과 상태 표시는 글자 칩 뒤에 그린다(답을 가리지 않게)
     function foes(nap) { G.chasers.forEach(function (ch) {
-      if (!!(ch.nap && ch.sleep > 0) !== nap) return;
+      if ((ch.sleep > 0) !== nap) return;
       var p = pos(ch); A.drawChaser(c, g, G.ox + p[0] * cell + (powOn && ch.sleep <= 0 ? Math.sin(t * 40 + p[1]) * cell * 0.03 : 0), G.oy + p[1] * cell, cell * 0.5, ch.face, t, { boss: ch.boss, zone: G.zone, frozen: ch.frozen, sleep: ch.sleep, scared: scaredNow && ch.sleep <= 0, rage: powOn ? 0 : G.rage });
     }); }
     if (!hasMod('dark')) status();
@@ -947,6 +949,8 @@
     if (!p.done) { var r = cv.getBoundingClientRect(); tapCell(e.clientX - r.left, e.clientY - r.top); }
   });
   cv.addEventListener('pointercancel', function () { ptr = null; });
+  // 화면을 휙 끈 바로 뒤에 누른 단추가 안 눌리던 것 막기
+  cv.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
   var KD = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3, W: 0, D: 1, S: 2, A: 3 };
   window.addEventListener('keydown', function (e) {
     if (G.state === 'none' || document.getElementById('game').className.indexOf('show') < 0) return;

@@ -143,8 +143,8 @@
     var pulse = 1 + Math.sin(t * 4 + tok.ph) * 0.04, s = cell;
     c.save(); c.translate(cx, cy + Math.sin(t * 3 + tok.ph) * s * 0.025); c.scale(pulse, pulse);
     var fill = th.tok, stroke = th.tokS, txt = th.tokT;
-    if (tok.flash > 0) { fill = '#ff9a9a'; stroke = '#d33'; }
-    if (tok.hint > 0) { var hp = 0.5 + 0.5 * Math.sin(t * 12); fill = '#fff1a0'; stroke = '#ff9d00'; c.save(); c.strokeStyle = 'rgba(255,200,40,' + (0.5 + 0.5 * hp) + ')'; c.lineWidth = Math.max(3, s * 0.08); c.beginPath(); c.arc(0, 0, s * (0.55 + 0.08 * hp), 0, TAU); c.stroke(); c.restore(); }
+    if (tok.flash > 0) { fill = '#ff9a9a'; stroke = '#d33'; txt = '#4a0d0d'; }
+    if (tok.hint > 0) { var hp = 0.5 + 0.5 * Math.sin(t * 12); fill = '#fff1a0'; stroke = '#ff9d00'; txt = '#3a2600'; c.save(); c.strokeStyle = 'rgba(255,200,40,' + (0.5 + 0.5 * hp) + ')'; c.lineWidth = Math.max(3, s * 0.08); c.beginPath(); c.arc(0, 0, s * (0.55 + 0.08 * hp), 0, TAU); c.stroke(); c.restore(); }
     c.lineWidth = Math.max(2, s * 0.05);
     if (tok.style === 'letter') {
       var r = s * 0.37;
