@@ -173,6 +173,9 @@
     var all = words(g, unitRange(g, 12, 'mix')).filter(okc);
     var tiers = [all.filter(function (x) { return x.u === it.u; }), all.filter(function (x) { return x.u !== it.u && x.u <= ctx.u; }), all];
     tiers.forEach(function (t) { shuffle(t, ctx.rng).forEach(function (x) { if (ds.length < nd && !seen[x.w.en]) { seen[x.w.en] = 1; ds.push(x); } }); });
+    // 정답만 대문자(요일·달)이거나 정답만 소문자이면 보기 하나를 같은 꼴로
+    var cap = function (t) { return /^[A-Z]/.test(t); };
+    if (ds.length && !ds.some(function (x) { return cap(x.w.en) === cap(it.w.en); })) { var alt = shuffle(all.filter(function (x) { return !seen[x.w.en] && cap(x.w.en) === cap(it.w.en); }), ctx.rng)[0]; if (alt) ds[0] = alt; }
     return { kind: 'room', src: it, mode: 'one', style: 'word', prompt: { ko: it.w.ko, emoji: g === 4 ? (it.w.emoji || '') : '', hear: false }, speak: it.w.en, slots: [{ t: '', ok: false, wide: 1 }], fill: [0], expect: [{ id: it.w.en, label: it.w.en }], decoys: ds.map(function (x) { return { id: x.w.en, label: x.w.en }; }), word: it.w.en };
   }
 
@@ -194,17 +197,39 @@
     if (pool.length < 3) sents(g, unitRange(g, 12, 'mix')).forEach(addPool);
     var nd = g === 4 ? 2 : 3;
     var ds = shuffle(pool, ctx.rng).slice(0, nd).map(function (c) { return { id: c, label: maskChunk(c, true, true) }; });
-    var prompt = kind === 'dialog' ? { ko: it.q.ko[0], en: it.q.q, emoji: '', hear: false, auto: true } : { ko: ko, emoji: '', hear: false };
+    var prompt = kind === 'dialog' ? { ko: '대답: ' + it.q.ko[1], en: it.q.q, emoji: '', hear: false, auto: true } : { ko: ko, emoji: '', hear: false };
     return { kind: kind, src: it, mode: 'seq', style: 'word', prompt: prompt, speak: ex.join(' '), slots: ex.map(function () { return { t: '', ok: false, wide: 1 }; }), fill: ex.map(function (_, i) { return i; }), expect: ex.map(function (c, i) { return { id: c, label: maskChunk(c, i === 0, i === ex.length - 1), show: c }; }), decoys: ds, word: ex.join(' ') };
   }
 
+  /* 다른 물음의 대답이라도 이 물음에 맞을 수 있으면 오답 보기로 쓰지 않는다 (물음 꼴, 그 물음에 맞는 대답 꼴) */
+  var QA_CLASH = [
+    [/^How (are|about) you\b/i, /^(I'm (great|fine|good|okay|sad|happy|angry)\b|Not |No, I'm not|Yes, I am)/i],
+    [/^How('s| is) your\b/i, /^It's (sweet|salty|sour|spicy|delicious|good|great)\b/i],
+    [/^(Are|Is|Can|Do|Does|Would|Will|May|Let's)\b/i, /^(Yes|No|Sure|Sorry|Sounds|Okay|Not |I'm (great|fine|good|okay|sad|happy|angry)\b)/i],
+    [/^Do you know anything about\b/i, /^It's (sweet|salty|delicious)\b/i],
+    [/\bWhere is\b|^Where's\b/i, /^It's (on|in|under|behind|next to|near|by) (the|front)\b/i],
+    [/^How can I get\b/i, /^(Take |It's in front)/i],
+    [/^(What can we do|How about)\b/i, /^(How about|We should)\b/i],
+    [/^When is\b/i, /^It's on\b/i],
+    [/^How often\b/i, /^((One|Two|Three|Four|Five|Six) times|Once|Twice|Every)\b/i],
+    [/^Why are you (?!happy)/i, /^Because (?!I won)/i],
+    [/^(What|Where) are you going\b/i, /^I'm going to\b/i],
+    [/How much is it\?$/i, /\bwon\.$/i],
+    [/^(Who is (he|she)|What does (he|she) do)\b/i, /^(He|She)'s (a|an|my)\b/i]
+  ];
+  function qaClash(q, a) {
+    if (/What do you think\?$/i.test(q) && /^I (don't )?think\b/i.test(a)) return !(/\bshe's\b/i.test(a) !== /\bshe's\b/i.test(q) && !/^I think so/i.test(a));
+    return QA_CLASH.some(function (r) { return r[0].test(q) && r[1].test(a); });
+  }
   function qaStep(it, ctx) {
     var g = ctx.g, q = it.q, nd = g === 4 ? 2 : 3;
-    var ban = {}; qas(g, unitRange(g, 12, 'mix')).forEach(function (x) { if (x.q.q === q.q) ban[x.q.a] = 1; });
+    var ban = {}; qas(g, unitRange(g, 12, 'mix')).forEach(function (x) { if (x.q.q === q.q || qaClash(q.q, x.q.a)) ban[x.q.a] = 1; });
     var near = qas(g, unitRange(g, it.u, 'unit')).filter(function (x) { return !ban[x.q.a]; });
     var far = qas(g, unitRange(g, 12, 'mix')).filter(function (x) { return !ban[x.q.a]; });
     var seen = {}, ds = [];
     shuffle(near, ctx.rng).concat(shuffle(far, ctx.rng)).forEach(function (x) { if (ds.length < nd && !seen[x.q.a]) { seen[x.q.a] = 1; ds.push({ id: x.q.a, label: x.q.a }); } });
+    // 대답이 물음꼴(How about ...?)이면 보기 하나도 물음꼴로
+    if (/\?$/.test(q.a) && !ds.some(function (d) { return /\?$/.test(d.id); })) { var qq = shuffle(qas(g, unitRange(g, 12, 'mix')).map(function (x) { return x.q.q; }).filter(function (t) { return /\?$/.test(t) && t !== q.q && !qaClash(q.q, t); }), ctx.rng)[0]; if (qq) ds[0] = { id: qq, label: qq }; }
     var wide = [q.a].concat(ds.map(function (d) { return d.id; })).some(function (a) { return a.length > 16; });
     return { kind: 'qa', src: it, mode: 'one', style: wide ? 'wide' : 'word', prompt: { ko: g === 4 ? q.ko[0] : '', en: q.q, emoji: '', hear: false, auto: true }, speak: q.q, say2: q.a, slots: [{ t: '', ok: false, wide: 1 }], fill: [0], expect: [{ id: q.a, label: q.a }], decoys: ds, word: q.a };
   }
@@ -220,6 +245,7 @@
     while (outs.length < 2 && tries++ < 40) {
       var a = (okDress ? low : ex).slice(), i = ri(ctx.rng, a.length), j = ri(ctx.rng, a.length);
       if (i === j || a[i] === a[j]) continue;
+      if (Math.abs(i - j) === 2 && a[(i + j) / 2] === 'and') continue; // 캔과 병 ↔ 병과 캔은 둘 다 맞는 말
       var t = a[i]; a[i] = a[j]; a[j] = t;
       var str = okDress ? dress(a) : a.join(' ');
       if (!seen[str] && /^\d/.test(str) === /^\d/.test(s)) { seen[str] = 1; outs.push(str); }

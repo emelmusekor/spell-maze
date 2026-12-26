@@ -70,7 +70,7 @@
   var voice = null, sayFail = 0, noSnd = false;
   try { noSnd = sessionStorage.getItem('sm:nosnd') === '1'; } catch (e) {}
   function say(text) {
-    if (!S.snd || MUTE || !('speechSynthesis' in window)) return;
+    if (!S.snd || MUTE || !window.speechSynthesis) return;
     try {
       speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text), started = false; u.lang = 'en-US'; u.rate = G.g === 4 ? 0.8 : 0.9;
@@ -88,7 +88,7 @@
   }
   function noVoice() {
     if (noSnd || !S.snd) return true;
-    try { if (!('speechSynthesis' in window)) return true; var v = speechSynthesis.getVoices(); if (v.length === 0) return performance.now() > 4000; return !v.some(function (x) { return /^en/i.test(x.lang); }); } catch (e) { return true; }
+    try { if (!window.speechSynthesis) return true; var v = speechSynthesis.getVoices(); if (v.length === 0) return performance.now() > 4000; return !v.some(function (x) { return /^en/i.test(x.lang); }); } catch (e) { return true; }
   }
 
   // 같은 판에서 거듭 지면 도움(이번 접속 동안만, 저장 안 함)
@@ -113,7 +113,7 @@
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (G.m) computeCell();
   }
-  function computeCell() { G.cell = Math.floor(Math.min(W / G.cols, H / G.rows, 96)); G.ox = Math.floor((W - G.cols * G.cell) / 2); G.oy = Math.floor((H - G.rows * G.cell) / 2); }
+  function computeCell() { G.cell = Math.floor(Math.min(W / (G.cols + 0.36), H / (G.rows + 0.36), 96)); G.ox = Math.floor((W - G.cols * G.cell) / 2); G.oy = Math.floor((H - G.rows * G.cell) / 2); }
   function pickDims(def, maxTok, wordy) {
     var cells = 26 + (def.sz || 0) * 96, minCell = (wordy ? 60 : 52) * (W < 700 ? 0.9 : 1), maxCell = wordy ? 92 : 88, c, r;
     for (var k = 0; k < 16; k++) {
@@ -131,7 +131,7 @@
 
   function startRound(g, u, ri, opts) {
     opts = opts || {};
-    G = { state: 'intro', paused: false, t: 0, simT: 0, tokens: [], items: [], chasers: [], fx: [], g: g, u: u, ri: ri, endless: !!opts.endless, wave: 0, lost: 0, coins: 0, solved: 0, newLearn: 0, redo: 0, retryN: 0, mods: [], respawn: [], hurt: 0, shake: 0, mapT: 0, readyT: 0, stepDelay: 0, over: false, auto: AUTO, res: null, learnedNow: [], log: [], chg: 0, pow: 0, rage: 0, bumps: 0, powN: 0 };
+    G = { state: 'intro', paused: false, t: 0, simT: 0, tokens: [], items: [], chasers: [], fx: [], g: g, u: u, ri: ri, endless: !!opts.endless, wave: 0, lost: 0, coins: 0, solved: 0, newLearn: 0, redo: 0, retryN: 0, mods: [], respawn: [], hurt: 0, shake: 0, mapT: 0, readyT: 0, stepDelay: 0, over: false, auto: AUTO, res: null, learnedNow: [], missed: [], log: [], chg: 0, pow: 0, rage: 0, bumps: 0, powN: 0 };
     document.body.className = (document.body.className.replace(/\bg[46]\b/g, '') + ' g' + g).trim();
     var def;
     if (G.endless) def = { kind: 'endless', name: g === 4 ? '끝없는 숲길' : '끝없는 복도', desc: '하트가 다 없어질 때까지 몇 개나 풀까요?', ch: [1, 1.9], sz: 0.9, zone: 0, pool: 'mix', n: 0 };
@@ -288,7 +288,7 @@
     if (p.ko) h += (h ? '<small></small>' : '');
     $('#ptxt').textContent = p.en || p.ko || '';
     if (p.en && p.ko) { var sm = document.createElement('small'); sm.textContent = p.ko; $('#ptxt').appendChild(sm); }
-    if (p.hear && nv) { $('#ptxt').textContent = st.speak; }
+    if (p.hear && nv) { $('#ptxt').textContent = st.kind === 'hear' ? st.src.w.ko : st.speak; }
     $('#pbar').classList.toggle('hasHear', !!(p.hear || p.auto || (st.kind === 'qa')));
     $('#pbar').classList.toggle('canNo', !!(p.hear && !nv));
     void h;
@@ -372,7 +372,7 @@
   function chSpeedNow(c) { return G.rage > 0 ? Math.min(c.spd + G.rage * 0.1 * G.spd, Math.max(c.spd, 0.8 * G.spd)) : c.spd; }
 
   function stepDone() {
-    var st = G.step, first = !G.miss;
+    var st = G.step, first = !G.miss; if (!first) missAdd(st);
     G.solved++; G.rushN++; G.coins += first ? 2 : 1;
     if (first || st.retry) {
       if (first || st.retry) { var k = st.key; if (!L[G.g].has(k)) { L[G.g].add(k); G.newLearn++; G.learnedNow.push(k); floatTxt(P.cx, P.cy, st.retry ? '다시 맞혔어요! 🌟' : '🌟', '#ffe27a'); } else if (st.retry) floatTxt(P.cx, P.cy, '다시 맞혔어요!', '#ffe27a'); }
@@ -389,6 +389,12 @@
     if (!G.endless && !G.def.rush && G.si + 1 >= total) { G.stepDelay = 0.8; G.finishing = true; }
     renderSlots();
     $('#slots').classList.remove('shake');
+  }
+  // 틀린 말은 결과 화면에서 다시 본다
+  function missAdd(st) { if (st && !G.missed.some(function (x) { return x.key === st.key; })) G.missed.push(st); }
+  function missView(st) {
+    var s = st.src; if (s.t === 'w') return [(s.w.emoji ? s.w.emoji + ' ' : '') + s.w.en, s.w.ko, s.w.en]; if (s.t === 's') return [s.s.en, s.s.ko, s.s.en];
+    return [s.q.q + ' ' + s.q.a, s.q.ko.join(' → '), s.q.q + ' ' + s.q.a];
   }
   function afterDelay() {
     if (G.finishing) { endRound(true); return; }
@@ -723,9 +729,9 @@
     G.unlocked = unlockCount(g) - unlockBefore;
     if (G.bumps > 0) { var hb = {}; try { hb = JSON.parse(sessionStorage.getItem('sm:hunt') || '{}') || {}; } catch (e) { hb = {}; } G.huntBest = hb[g] || 0; if (G.bumps > G.huntBest) { hb[g] = G.bumps; try { if (AUTO === null) sessionStorage.setItem('sm:hunt', JSON.stringify(hb)); } catch (e) {} } }
     save();
-    G.win = win;
+    G.win = win; if (!win && !G.def.rush) missAdd(G.step);
     if (!G.endless) { var fk = failKey(g, u, ri); if (win) delete FAILS[fk]; else FAILS[fk] = Math.min(3, (FAILS[fk] || 0) + 1); saveFails(); }
-    document.title = 'END ' + (win ? 'win' : 'lose') + ' r=' + (ri + 1) + ' stars=' + stars + ' hearts=' + G.hearts + ' sim=' + G.simT.toFixed(1) + ' solved=' + G.solved + ' learned=' + G.newLearn;
+    if (AUTO !== null) document.title = 'END ' + (win ? 'win' : 'lose') + ' r=' + (ri + 1) + ' stars=' + stars + ' hearts=' + G.hearts + ' sim=' + G.simT.toFixed(1) + ' solved=' + G.solved + ' learned=' + G.newLearn;
     if (G.auto !== null) { G.res = { g: g, u: u, ri: ri, win: win, stars: stars, hearts: G.hearts, sim: G.simT, solved: G.solved, newLearn: G.newLearn, kind: d.kind, bumps: G.bumps, powN: G.powN, coins: G.coins, log: G.log.join(' ') }; if (SMG.onEnd) SMG.onEnd(G.res); return; }
     win ? SFX.win() : SFX.lose(); try { speechSynthesis.cancel(); } catch (e) {}
     setTimeout(showResult, 650);
@@ -746,11 +752,14 @@
     if (G.bumps && win && !G.endless && G.saved) h += '<p class="new">방해꾼을 잡아서 별을 지켰어요!</p>';
     else if (G.bumps >= 2 && G.bumps > (G.huntBest || 0)) h += '<p class="new">오늘 잡기 최고 기록!</p>';
     if (G.unlocked > 0) h += '<p class="new">새 꾸미기가 열렸어요!</p>';
+    var ml = G.missed.slice(-4).map(missView);
+    if (ml.length) h += '<div class="mst">다시 볼 말</div><div class="msl">' + ml.map(function () { return '<button><i>🔊</i><span><b></b><small></small></span></button>'; }).join('') + '</div>';
     h += '<div class="row">';
     var last = G.ri >= NR - 1;
     if (win && !G.endless && !last) h += '<button class="big" id="rNext">다음 판</button>';
     h += '<button class="' + ((win && !G.endless && !last) ? 'pill' : 'big') + '" id="rAgain">' + (G.endless ? '또 하기' : '다시') + '</button><button class="pill" id="rBack">판 고르기</button></div>';
-    $('#resCard').innerHTML = h; $('#result').classList.add('show');
+    $('#resCard').innerHTML = h; $('#resCard').scrollTop = 0; $('#result').classList.add('show');
+    document.querySelectorAll('#resCard .msl button').forEach(function (b, i) { b.querySelector('b').textContent = ml[i][0]; b.querySelector('small').textContent = ml[i][1]; b.onclick = function () { say(ml[i][2]); }; });
     var nb = $('#rNext'); if (nb) nb.onclick = function () { $('#result').classList.remove('show'); startRound(G.g, G.u, G.ri + 1); };
     $('#rAgain').onclick = function () { $('#result').classList.remove('show'); startRound(G.g, G.u, G.ri, { endless: G.endless }); };
     $('#rBack').onclick = function () { $('#result').classList.remove('show'); leaveGame(); };
@@ -943,6 +952,13 @@
     draw(); requestAnimationFrame(frame);
   }
   function showScreen(id) { document.querySelectorAll('.screen').forEach(function (s) { s.classList.toggle('show', s.id === id); }); G.screen = id; if (id === 'game') setTimeout(sizeCanvas, 0); }
+  // 브라우저·태블릿의 '뒤로': 판에서는 멈춤, 멈춤·결과·시작 안내에서는 판 고르기로, 거기서는 첫 화면으로
+  function goBack() {
+    var id = G.screen; if (id === 'stages') { $('#stBack').click(); return true; } if (id === 'shop') { $('#shBack').click(); return true; } if (id !== 'game') return false;
+    if ($('#result').classList.contains('show')) $('#rBack').click(); else if (G.state === 'intro') { $('#intro').classList.remove('show'); G.over = true; leaveGame(); } else if (G.paused) $('#pQuit').click(); else setPause(true);
+    return true;
+  }
+  try { CL.back(goBack); } catch (e) {}
   window.addEventListener('resize', function () { if (G.screen === 'game') sizeCanvas(); });
 
   window.SMG = { end: function (w) { endRound(w); }, P: function () { return P; }, S: function () { return S; }, load: load, save: save, L: function () { return L; }, stars: stars, cleared: cleared, starSum: starSum, totalStars: totalStars, learnedCount: learnedCount, SFX: SFX, say: say, startRound: startRound, showScreen: showScreen, refreshSnd: refreshSnd, G: function () { return G; }, update: update, frame: frame, AUTO: AUTO, NR: NR, unlockCount: unlockCount, NRL: NR, sizeCanvas: sizeCanvas, ctxA: ctxA, leaveGame: leaveGame, afterLeave: function () {} };
