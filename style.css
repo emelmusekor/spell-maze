@@ -1,5 +1,5 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#2b2a1f;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+html,body{word-break:keep-all;overflow-wrap:break-word;margin:0;height:100%;overflow:hidden;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#2b2a1f;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 body.g4{--bg1:#bfe8f5;--bg2:#d9f2b4;--ink:#2f5d2c;--acc:#b4560f;--card:#fffdf2;--pill:#fff;--pillt:#2f5d2c;--tile:#f6dfae;--tileS:#a8743a;--tileT:#5a3516;--hi:#ffd23f}
 body.g6{--bg1:#0a1030;--bg2:#1a1f5a;--ink:#d8fbff;--acc:#37d6ee;--card:#12204a;--pill:#16295c;--pillt:#bff6ff;--tile:#0f2f4d;--tileS:#47e0ff;--tileT:#d8fbff;--hi:#7af0ff}
 #app{position:fixed;inset:0;background:linear-gradient(180deg,var(--bg1),var(--bg2))}
